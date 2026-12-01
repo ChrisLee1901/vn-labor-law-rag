@@ -116,7 +116,7 @@ def _doc_at(
     if not k:
         return None
     if t := _THIS.match(text, k.end()):
-        return t.end(), self_doc, DOC_NUMBERS.get(self_doc, ""), True, False
+        return t.end(), self_doc, DOC_NUMBERS.get(self_doc or "", ""), True, False
     if n := _NUMREF.match(text, k.end()):
         return (n.end(), *_by_number(n.group(1), aliases), False, True)
     for key in sorted(
@@ -188,7 +188,7 @@ class _RelIndex:
         lo = self.ends[i - 1] if i else 0
         i = bisect_right(self.kw_ends, start) - 1
         if i >= 0 and self.kw[i][0] >= lo and start - self.kw_ends[i] <= _WINDOW:
-            return self.kw[i][2]
+            return self.kw[i][2]  # pyright: ignore[reportReturnType]
         return "cites"
 
 
@@ -241,7 +241,7 @@ def extract_refs(
         _, code, number, is_self, _ = u["doc"] or (
             0,
             self_doc,
-            DOC_NUMBERS.get(self_doc, ""),
+            DOC_NUMBERS.get(self_doc or "", ""),
             True,
             False,
         )

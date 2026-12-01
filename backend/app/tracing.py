@@ -4,6 +4,7 @@ Dùng `start_observation` (không dùng context manager) để không phụ thu�
 Mọi lỗi của Langfuse bị nuốt: tracing không bao giờ làm hỏng request.
 """
 
+from typing import Any
 import logging
 import uuid
 from contextlib import contextmanager
@@ -94,7 +95,9 @@ class Trace:
         if self._root is None:
             return
         try:
-            kw = {"metadata": {k: str(v) for k, v in (metadata or {}).items()}}
+            kw: dict[str, Any] = {
+                "metadata": {k: str(v) for k, v in (metadata or {}).items()}
+            }
             if output is not None:
                 kw["output"] = redact_pii(output)
             self._root.update(**kw)

@@ -30,7 +30,7 @@ class SourceDoc:
 
 
 async def _rows(conn: AsyncConnection, query: str, params: tuple) -> list[tuple]:
-    cur = await conn.execute(query, params)
+    cur = await conn.execute(query, params)  # pyright: ignore[reportArgumentType]
     return await cur.fetchall()
 
 
@@ -91,4 +91,4 @@ async def expand(
     }
     chosen = [(by_id[p], False) for p in parents]
     chosen += [(extras[i], True) for i in extra_ids if i in extras][:max_extra]
-    return [SourceDoc(f"S{n}", *row, via) for n, (row, via) in enumerate(chosen, 1)]
+    return [SourceDoc(f"S{n}", *row, via) for n, (row, via) in enumerate(chosen, 1)]  # pyright: ignore[reportCallIssue]

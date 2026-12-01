@@ -109,7 +109,7 @@ def create_app() -> FastAPI:
             detail = "Không tìm thấy đường dẫn."
         elif exc.status_code == 405 and detail == "Method Not Allowed":
             detail = "Phương thức không được hỗ trợ."
-        return _error(exc.status_code, detail, exc.headers)
+        return _error(exc.status_code, detail, dict(exc.headers or {}) or None)
 
     @app.exception_handler(Exception)
     async def unhandled(request: Request, exc: Exception):

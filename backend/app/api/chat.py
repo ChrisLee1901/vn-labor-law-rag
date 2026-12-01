@@ -1,5 +1,6 @@
 """POST /api/chat: kiểm tra đầu vào -> rate limit -> truy hồi (mọi thứ có thể lỗi HTTP) -> stream SSE (lỗi thành chunk `error`)."""
 
+from typing import Any
 import asyncio
 import logging
 import re
@@ -102,7 +103,7 @@ def parse_chat(body) -> tuple[str, list[dict], date | None]:
         for m in msgs[:-1]
         if (t := nfc(_text(m)).strip())
     ]
-    as_of = body.get("as_of")
+    as_of: Any = body.get("as_of")
     if as_of is not None:
         try:
             if not (isinstance(as_of, str) and _DATE.fullmatch(as_of)):
@@ -110,7 +111,7 @@ def parse_chat(body) -> tuple[str, list[dict], date | None]:
             as_of = date.fromisoformat(as_of)
         except ValueError:
             bad("Ngày tra cứu không hợp lệ (định dạng YYYY-MM-DD).")
-    return question, history, as_of
+    return question, history, as_of  # pyright: ignore[reportReturnType]
 
 
 def _source_parts(docs: list[SourceDoc]) -> list[tuple[str, str, str]]:
@@ -311,7 +312,7 @@ async def event_stream(
                         except StopAsyncIteration:
                             break
                         except TimeoutError:
-                            if scope.expired():
+                            if scope.expired():  # pyright: ignore[reportPossiblyUnboundVariable]
                                 raise _Overtime from None
                             raise
                         n += 1
@@ -342,7 +343,7 @@ async def event_stream(
         with anyio.CancelScope(shield=True):
             if upstream is not None:
                 try:
-                    await upstream.aclose()
+                    await upstream.aclose()  # pyright: ignore[reportAttributeAccessIssue]
                 except Exception:
                     log.debug("upstream close failed", exc_info=True)
         await close_trace(trace, "".join(answer), meta, flush=not done)

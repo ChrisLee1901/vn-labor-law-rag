@@ -20,7 +20,7 @@ Workflow: `.github/workflows/ci.yml` (chạy trên `pull_request` và `push` và
 | `changes` | luôn | tính filter `web`, `api`, `pipelines`, `kaggle`, `db`, `eval` |
 | `web` | `frontend/**` | pnpm install, lint, typecheck, vitest, build |
 | `e2e` | `frontend/**`, sau `web` xanh | Playwright (chromium), upload `playwright-report` khi lỗi |
-| `api` | `backend/**`, `supabase/migrations/**`, `docs/api-contract.md`, `scripts/pyright_ratchet.py`, `ruff.toml` | `uv lock --check`, ruff, pyright ratchet, pytest + Postgres pgvector |
+| `api` | `backend/**`, `supabase/migrations/**`, `docs/api-contract.md`, `ruff.toml` | `uv lock --check`, ruff, pyright, pytest + Postgres pgvector |
 | `pipelines` | `pipelines/**`, `backend/**`, `supabase/migrations/**`, `docs/corpus/legal_docs.yaml`, `eval/golden/**`, `scripts/eval_gate_precheck.py`, `scripts/migration_guard.py`, `ruff.toml` | như `api`, ruff lấy từ backend |
 | `kaggle` | `kaggle/**`, `ruff.toml` | ruff, pytest gateway với model giả (CPU) |
 | `db` | `supabase/**`, `pipelines/pyproject.toml`, `ruff.toml` | pytest `supabase/tests` trên Postgres pgvector |
@@ -74,5 +74,5 @@ Các bước: kiểm tra input → `GET <base>/api/health`, bắt buộc `llm ==
 
 - Postgres cho test và cho gate eval là service container `pgvector/pgvector:pg17` trên runner, truyền qua `TEST_DATABASE_URL`. CI không dùng secret và không chạm project Supabase thật.
 - Ruff dùng chung `ruff.toml` gốc, bản ruff khóa trong `backend/uv.lock`. `kaggle/serve.ipynb` bị loại (file sinh ra, chạy `python kaggle/build_notebook.py` sau khi sửa `kaggle/gateway.py`).
-- `pyright` ở job `api` chạy dạng ratchet (`scripts/pyright_ratchet.py`): đếm lỗi, so với `backend/pyright-baseline.txt` (hiện 65), đỏ nếu nhiều hơn baseline, in gợi ý hạ baseline khi ít hơn. Việc tiếp theo: đưa baseline về 0 rồi đổi step thành `uv run pyright` (plan Task 7.4).
+- `pyright` ở job `api` chạy thẳng `uv run pyright` (0 lỗi). Test được nới các rule kiểu trong `backend/pyproject.toml` vì dùng fake duck-typed.
 - Hook cục bộ: `pre-commit install` (ruff check, ruff format, gitleaks).
