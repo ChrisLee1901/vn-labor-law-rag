@@ -13,3 +13,7 @@ Sinh bởi `python -m rag_pipelines.stats`. Token đo trên embed_text bằng to
 | LVL-2025 | 55 | 200 | 142 | 204 | 0 | 92 | 222 | 409 | 17 | 0 | 0 | 155 |
 | ND374-2025 | 46 | 232 | 71 | 266 | 0 | 128 | 395 | 448 | 62 | 16 | 0 | 71195 |
 | **Tổng** | 632 | 2142 | 1431 | 2496 | 42 | 120 | 319 | 450 | 1262 | 54 | 87 | 152948 |
+
+## Kích thước trên Supabase (ingest index v1, 2026-12-02)
+
+`pg_total_relation_size('chunks')` = **26,3 MB** (giới hạn < 150 MB); cả database 38,4 MB (gói Free 500 MB). 633 `articles` (gồm 1 Điều phụ lục), 2496 `chunks` đều có embedding, 1250 `legal_refs`.

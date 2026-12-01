@@ -368,7 +368,7 @@ Mục tiêu: trả lời 4 câu hỏi chưa kiểm chứng trước khi viết c
   - `test_ingest_does_not_switch_active_version`: sau khi ingest v2, `app_config.active_index_version` vẫn là `1`.
   - `test_refs_resolved_to_existing_articles`: mọi `legal_refs` có `dst_doc_code` thuộc corpus đều trỏ tới `articles.id` tồn tại, hoặc được đếm là "không phân giải" trong log.
 - [x] Viết code, test PASS.
-- [ ] Chạy thật với Kaggle bật: `--index-version 1` lên Supabase project, rồi export. Ghi `pg_total_relation_size('chunks')` vào STATS.md (phải < 150 MB). — *chờ live batch: ingest thật cần Kaggle embedder + Supabase; chưa chạy, chưa ghi kích thước vào STATS.md*
+- [x] Chạy thật với Kaggle bật: `--index-version 1` lên Supabase project, rồi export. Ghi `pg_total_relation_size('chunks')` vào STATS.md (phải < 150 MB). — *đã ingest 2026-12-02; chunks 26,3 MB (docs/corpus/STATS.md)*
 - [x] Commit `feat(pipelines): ingest to Supabase and frozen index export` (commit cả `eval/index/v1*.parquet` nếu < 50 MB, nếu lớn hơn thì dùng Git LFS). — *đã commit code + test; `eval/index/v1*.parquet` chưa có (chờ live batch)*
 
 ### Task 3.2: Retrieval core ở backend
@@ -422,7 +422,7 @@ Mục tiêu: trả lời 4 câu hỏi chưa kiểm chứng trước khi viết c
   - `test_compare_fails_on_drop`: baseline 0.80, hiện tại 0.76 → exit code 1.
   - `test_cache_miss_raises_clear_error`: golden có câu chưa có trong cache embedding → thông báo `"chạy --refresh-cache khi Kaggle bật"`.
 - [x] Viết code. Trong CI, nhánh dense/hybrid dùng embedding câu hỏi đã cache cùng index parquet, nạp vào Postgres local (`supabase db start`). `hybrid_rerank` chỉ chạy khi có `LLM_BASE_URL`.
-- [ ] Với Kaggle bật: `--refresh-cache`, chạy cả 4 mode trên split test, ghi bảng vào `retrieval_v1.md`, lưu `baselines/main.json` từ mode `hybrid`. — *chờ live batch: cần Kaggle embedder; chưa có eval/cache, baselines/main.json, retrieval_v1.md*
+- [x] Với Kaggle bật: `--refresh-cache`, chạy cả 4 mode trên split test, ghi bảng vào `retrieval_v1.md`, lưu `baselines/main.json` từ mode `hybrid`. — *đã chạy 2026-12-02; eval/results/retrieval_v1.md, baselines/main.json*
 - [x] Commit `feat(eval): ranx retrieval harness, cached query embeddings, baseline`.
 
 ---
