@@ -38,6 +38,7 @@ def find_server(root):
 
 
 if os.path.isdir(DATASET) and find_server(DATASET):
+    shutil.rmtree(DEST, ignore_errors=True)  # copytree không ghi đè được symlink .so có sẵn (Errno 17) khi chạy lại cell
     shutil.copytree(DATASET, DEST, dirs_exist_ok=True, symlinks=True)
 else:
     print("WARNING: dataset llamacpp-sm75-bin not attached -> building llama.cpp from source (~26 min).")
@@ -82,6 +83,7 @@ else:
     subprocess.run(cfg, cwd=SRC, env=env, check=True)
     subprocess.run(["cmake", "--build", "build", "--target", "llama-server", "-j", str(os.cpu_count())],
                    cwd=SRC, env=env, check=True)
+    shutil.rmtree(DEST, ignore_errors=True)
     shutil.copytree(f"{SRC}/build", DEST, dirs_exist_ok=True, symlinks=True)
 
 LLAMA_SERVER = find_server(DEST)
