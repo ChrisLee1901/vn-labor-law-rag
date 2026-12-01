@@ -58,3 +58,12 @@ Code v1 xong và đã qua review toàn nhánh. PR #1 (`feat/rag-v1` → `main`) 
 ## 8. Mốc kiểm tra
 - PR #1: https://github.com/ChrisLee1901/vn-labor-law-rag/pull/1 — tất cả job `pass` (deploy-preview/prod được bỏ qua do chưa có đủ secret).
 - Lịch sử commit gần nhất trên `feat/rag-v1`: `4bbbbae` (kết quả smoke LLM), `3f470e2` (SSE PASS), `98ece74` (GGUF tìm ở mọi dataset), `a9076bc` (kết quả 0.2), `b16caee` (notebook libcuda), `effa2b1` (as_of), `547d0c9` (CI xanh).
+
+## Cập nhật 2026-12-02: ingest thật, eval thật
+
+- Supabase thật: 5 migration + `refusal_tau` đã áp; ingest index v1 (8 văn bản, 2496 chunk, `chunks` 26,3 MB). `eval/index`, `eval/cache`, `eval/baselines/main.json` đã commit.
+- Retrieval (test, n=64): dense hit@1 0,719; hybrid 0,312 (FTS kéo xuống); hybrid_rerank 0,688, recall@5 0,953.
+- Answer eval (test, n=80, Qwen3-8B Q5_K_M): citation_precision 0,615, recall 0,570, numeric_match 0,471, refusal_accuracy 0,763, injection 1,0; `multi_hop` yếu nhất (recall 0,08). Chi tiết `eval/results/answers_summary.md`.
+- Preview Vercel: Services + `--prebuilt` chạy được; e2e `docs`/`offline` đỏ cho tới khi preview đọc được index (DB giờ đã có dữ liệu, chạy lại là biết).
+- 16 câu trả lời dựng sẵn đã lưu. τ từ chối chỉnh 0,35 -> 0,001 trên dev.
+- Còn lại: ablation + A/B model (7.2), cải thiện multi_hop và nhánh FTS, spec offline/docs trên preview, video demo (người), Langfuse thật, deploy production (stage G), README có số liệu.
