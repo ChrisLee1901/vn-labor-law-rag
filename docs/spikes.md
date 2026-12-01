@@ -6,7 +6,7 @@ Mỗi mục dưới đây do task tương ứng điền khi chạy thật. `TBD`
 |---|---|---|
 | [#llama](#llama) | 0.2 | build + bench xong 2026-11-27 (Q5_K_M tg 31,8 tok/s, đạt); còn tạo 2 dataset |
 | [#sse](#sse) | 0.3 | ĐẠT 2026-11-27: 150/150 event, không cắt, không dồn cục |
-| [#vercel](#vercel) | 0.4 | code đã viết (`vercel.json`, `backend/app/api/spike.py`, `spike-deploy.yml`, `scripts/spike_vercel_check.py`), chưa chạy với project Vercel thật |
+| [#vercel](#vercel) | 0.4 | **một phần (2026-12-02):** `vercel build` + `deploy --prebuilt` với Services chạy được từ Actions; chưa đo `/api/*`, SSE, region (xem kết quả live ở cuối mục) |
 | [#supabase](#supabase) | 0.5 | chưa chạy |
 | [#bench](#bench) | 2.3 | ĐẠT 2026-11-27: TTFT p50 0,77 s, 36,5 tok/s |
 
@@ -326,6 +326,16 @@ Deployment Protection chặn (401 HTML "Authentication Required", hoặc redirec
 Xóa `.github/workflows/spike-deploy.yml`, `backend/app/api/spike.py`, `backend/tests/api/test_spike.py`, khối gắn trong `backend/app/main.py`, `scripts/spike_vercel_check.py`, `pipelines/tests/test_spike_vercel_check.py` (và các file SSE của spike 0.3). **Giữ `vercel.json`.** Rồi: thêm cron vào `vercel.json` nếu được, tick plan Task 0.4 và 6.5, sửa mục "CHƯA XÁC MINH" của `deploy.md`.
 
 ---
+
+### Kết quả live (2026-12-02, qua job `deploy-preview / preview` của PR #1)
+
+- **`vercel build` + `vercel deploy --prebuilt` với Services: CHẠY ĐƯỢC** từ GitHub Actions (CLI 66.6.0). Cả hai service build: `web` (Next.js 16.4.6) và `api` (FastAPI). Deploy ra URL preview thành công.
+- **Runner cần 2 thứ** mà docs không nói rõ: `uv` trong PATH (`astral-sh/setup-uv`; thiếu thì `[UV_ERROR] uv is required but was not found in PATH`) và Python 3.12 (`actions/setup-python`; thiếu thì Vercel dùng 3.14 của runner và `uv sync` lỗi vì `requires-python ==3.12.*`). Đã sửa ở `deploy.yml` (commit 85fe965, 677a07e).
+- **Biến bắt buộc trên Vercel Preview:** `NEXT_PUBLIC_SITE_URL` (không Sensitive, vì `vercel pull` không lấy biến Sensitive).
+- **Deployment Protection:** URL preview trả 302 về đăng nhập Vercel nếu thiếu `VERCEL_AUTOMATION_BYPASS_SECRET`. Có secret thì Playwright vào được trang.
+- **Còn lại sau lần chạy cuối:** header báo "Mất kết nối dữ liệu" (`/api/health` db down), tức là function `api` chạy được nhưng chưa nối Supabase (chưa đặt `DATABASE_URL`, chưa áp migration). 4 spec e2e (`docs`, `offline`) đỏ vì lý do này, chưa phải vì Services.
+- **Chưa đo:** FastAPI nhận path có `/api` hay đã bị cắt, `/api/sse` stream từng event, `maxDuration`, region `syd1` trên Hobby, cron ở root.
+
 
 <a id="supabase"></a>
 
