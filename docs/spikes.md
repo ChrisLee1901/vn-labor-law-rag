@@ -7,7 +7,7 @@ Mỗi mục dưới đây do task tương ứng điền khi chạy thật. `TBD`
 | [#llama](#llama) | 0.2 | build + bench xong 2026-11-27 (Q5_K_M tg 31,8 tok/s, đạt); còn tạo 2 dataset |
 | [#sse](#sse) | 0.3 | ĐẠT 2026-11-27: 150/150 event, không cắt, không dồn cục |
 | [#vercel](#vercel) | 0.4 | **một phần (2026-12-02):** `vercel build` + `deploy --prebuilt` với Services chạy được từ Actions; chưa đo `/api/*`, SSE, region (xem kết quả live ở cuối mục) |
-| [#supabase](#supabase) | 0.5 | chưa chạy |
+| [#supabase](#supabase) | 0.5 | một phần (2026-12-02): `vector` 0.8.2, kết nối pooler 6543 và 5 migration đã áp; chưa đo `select 1` nóng từ `/api/ping` |
 | [#bench](#bench) | 2.3 | ĐẠT 2026-11-27: TTFT p50 0,77 s, 36,5 tok/s |
 
 ---
@@ -341,7 +341,15 @@ Xóa `.github/workflows/spike-deploy.yml`, `backend/app/api/spike.py`, `backend/
 
 ## supabase: pgvector và kết nối pooler, Task 0.5
 
-**Trạng thái: chưa chạy.** Kết quả: TBD — chờ chạy (cần project Supabase thật).
+**Trạng thái: một phần (2026-12-02).**
+
+- `vector` **0.8.2** (>= 0.8.0, có iterative scan). Vùng ap-southeast-2, Postgres 17.
+- Kết nối pooler transaction mode cổng 6543 bằng psycopg `prepare_threshold=None`: chạy được cả DDL của 5 migration (init, hybrid_search, appendix_kind, function_search_path, revoke_hybrid_search_rpc), không lỗi.
+- Sau migration: 7 bảng (`app_config`, `articles`, `canned_answers`, `chunks`, `feedback`, `legal_docs`, `legal_refs`), `active_index_version=1`, `refusal_tau=0.35`.
+- Migration áp tay từ máy dev, nên 5 phiên bản đã được ghi vào `supabase_migrations.schema_migrations` để `supabase db push` ở job production không áp lại.
+- Chưa đo: `select 1` lần gọi nóng < 1 s từ `/api/ping`, `executemany`/`for share` qua pooler.
+
+Kết quả cũ (trước khi chạy):
 
 Tiêu chí đạt (plan Task 0.5): ghi `extversion` của `vector` (>= 0.8.0 thì có iterative scan); `select 1` qua psycopg (pooler 6543, `prepare_threshold=None`) từ `/api/ping` trả về **< 1 s** ở lần gọi nóng.
 
