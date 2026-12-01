@@ -333,7 +333,7 @@ Xóa `.github/workflows/spike-deploy.yml`, `backend/app/api/spike.py`, `backend/
 - **Runner cần 2 thứ** mà docs không nói rõ: `uv` trong PATH (`astral-sh/setup-uv`; thiếu thì `[UV_ERROR] uv is required but was not found in PATH`) và Python 3.12 (`actions/setup-python`; thiếu thì Vercel dùng 3.14 của runner và `uv sync` lỗi vì `requires-python ==3.12.*`). Đã sửa ở `deploy.yml` (commit 85fe965, 677a07e).
 - **Biến bắt buộc trên Vercel Preview:** `NEXT_PUBLIC_SITE_URL` (không Sensitive, vì `vercel pull` không lấy biến Sensitive).
 - **Deployment Protection:** URL preview trả 302 về đăng nhập Vercel nếu thiếu `VERCEL_AUTOMATION_BYPASS_SECRET`. Có secret thì Playwright vào được trang.
-- **Còn lại sau lần chạy cuối:** header báo "Mất kết nối dữ liệu" (`/api/health` db down), tức là function `api` chạy được nhưng chưa nối Supabase (chưa đặt `DATABASE_URL`, chưa áp migration). 4 spec e2e (`docs`, `offline`) đỏ vì lý do này, chưa phải vì Services.
+- **Sau khi đặt `DATABASE_URL` và áp migration (2026-12-02):** header không còn báo mất kết nối dữ liệu, function `api` nối được Supabase. Chỉ còn 4 lần chạy spec `docs` và `offline` đỏ (2 spec x desktop/mobile), do DB còn trống (chưa ingest văn bản), chưa phải do Services. Sẽ xanh sau stage F.
 - **Chưa đo:** FastAPI nhận path có `/api` hay đã bị cắt, `/api/sse` stream từng event, `maxDuration`, region `syd1` trên Hobby, cron ở root.
 
 
