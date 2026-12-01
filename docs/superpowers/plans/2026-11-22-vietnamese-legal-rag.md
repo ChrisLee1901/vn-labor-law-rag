@@ -636,7 +636,7 @@ Mục tiêu: trả lời 4 câu hỏi chưa kiểm chứng trước khi viết c
 
 ### Task 7.3: Câu trả lời dựng sẵn + video demo
 
-- [ ] `scripts/build_canned.py`: với Kaggle bật, chạy 6 câu gợi ý cùng 10 câu nổi bật, lưu vào `canned_answers` (câu hỏi đã chuẩn hóa NFC + lowercase + strip dấu câu).
+- [x] `scripts/build_canned.py`: với Kaggle bật, chạy 6 câu gợi ý cùng 10 câu nổi bật, lưu vào `canned_answers` (câu hỏi đã chuẩn hóa NFC + lowercase + strip dấu câu). — *đã chạy 2026-12-02: 16/16 câu lưu vào canned_answers*
 - [ ] Test (backend): offline và câu hỏi khớp canned → trả answer đã lưu, có nhãn "Câu trả lời đã lưu từ phiên trực tuyến".
 - [ ] `[USER]` Quay video 60–90 s: câu hỏi lương tối thiểu 2026 so với 2027, câu nhiều bước BHTN, câu bị từ chối, trang Văn bản. Xuất GIF ngắn cho README.
 - [ ] Commit `feat: canned answers for offline demo`.
