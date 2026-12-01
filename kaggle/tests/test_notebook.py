@@ -93,7 +93,7 @@ def test_ngrok_cell_guards_authtoken(monkeypatch):
         )
 
     mod = types.ModuleType("pyngrok")
-    mod.ngrok = types.SimpleNamespace(set_auth_token=boom, connect=boom)
+    mod.ngrok = types.SimpleNamespace(set_auth_token=boom, connect=boom, kill=lambda: None)
     monkeypatch.setitem(sys.modules, "pyngrok", mod)
     monkeypatch.setenv("NGROK_AUTHTOKEN", secret)
     monkeypatch.setenv("NGROK_DOMAIN", "x.ngrok-free.dev")
