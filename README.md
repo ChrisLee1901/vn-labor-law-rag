@@ -17,6 +17,8 @@ RAG tiếng Việt end-to-end: LLM, embedder và reranker tự host, không gọ
 
 [**Demo trực tiếp**](https://vn-labor-law-rag.vercel.app) · [Kiến trúc](docs/architecture.md) · [Kết quả đánh giá](eval/results/ABLATION.md) · [Tài liệu](#tài-liệu)
 
+[English](README.en.md) · **Tiếng Việt**
+
 </div>
 
 > **Lưu ý:** thông tin tham khảo, không phải tư vấn pháp lý.
