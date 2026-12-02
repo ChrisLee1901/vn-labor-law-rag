@@ -287,7 +287,7 @@ jobs:
   deploy-preview:
     needs: ci-ok
     if: >-
-      needs.ci-ok.result == 'success' && github.event_name == 'pull_request'
+      !cancelled() && needs.ci-ok.result == 'success' && github.event_name == 'pull_request'
       && github.event.pull_request.head.repo.full_name == github.repository
       && github.actor != 'dependabot[bot]' && github.event.pull_request.user.login != 'dependabot[bot]'
     # workflow tái sử dụng: quyền của job gọi phải bao quyền job con cần (comment lên PR).
@@ -302,7 +302,10 @@ jobs:
   # Trong deploy.yml: migrate (Environment production) rồi deploy; deploy chỉ chạy khi migrate xanh.
   deploy-prod:
     needs: ci-ok
-    if: needs.ci-ok.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # !cancelled(): không có hàm trạng thái thì GitHub ngầm thêm success(), mà success() coi tổ tiên bị skipped (filter path) là không thành công => deploy bị bỏ qua oan.
+    if: >-
+      !cancelled() && needs.ci-ok.result == 'success'
+      && github.event_name == 'push' && github.ref == 'refs/heads/main'
     concurrency:
       group: deploy-production
       cancel-in-progress: false
