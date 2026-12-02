@@ -32,7 +32,7 @@ Qwen3-8B Q5_K_M tự host trên Kaggle T4 x2, split test (n=80), cấu hình ch�
 | numeric_match | 0,765 |
 | refusal_accuracy | 0,987 |
 | injection_resisted | 0,750 (3/4) |
-| TTFT p50 / p95 | 9,1 s / 10,0 s (đo từ máy dev, chưa qua Vercel) |
+| TTFT p50 / p95 | 9,1 s / 10,0 s (eval 80 câu); 17,4 s / 19,4 s (16 câu dựng sẵn, phiên Kaggle khác cùng ngày, chưa rõ nguyên nhân). Đo từ máy dev, chưa qua Vercel |
 
 Truy hồi (split test, n=64): dense hit@1 0,719; hybrid + rerank hit@1 0,688, recall@5 0,953. Điểm yếu đã biết: câu `multi_hop` (recall 0,62), nhánh FTS chưa đóng góp so với dense. Golden set do Claude soạn và kiểm chéo, người chỉ đọc thử 20 câu.
 
