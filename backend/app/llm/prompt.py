@@ -7,7 +7,7 @@ from app.legal.ids import is_appendix_id
 from app.llm.citations import REFUSAL_TEXT, strip_citations  # noqa: F401  (REFUSAL_TEXT tái xuất cho API)
 from app.retrieval.expand import SourceDoc
 
-PROMPT_VERSION = "answer_v1"
+PROMPT_VERSION = "answer_v2"
 MAX_HISTORY = 6
 MAX_HISTORY_CHARS = 1200
 _DIR = Path(__file__).parent / "prompts"

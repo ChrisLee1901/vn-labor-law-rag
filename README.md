@@ -23,7 +23,18 @@ Chi tiết: [`docs/architecture.md`](docs/architecture.md). Các quyết định
 
 ## Kết quả đánh giá
 
-Chưa có số liệu thật (eval cần Kaggle bật). Đã đo: TTFT p50 0,77 s, 36,5 token/s trên T4 x2, SSE qua ngrok 150/150 sự kiện ([`docs/spikes.md`](docs/spikes.md)). Bảng ablation, latency, refusal sẽ vào đây sau khi chạy eval trên split test (80 câu).
+Qwen3-8B Q5_K_M tự host trên Kaggle T4 x2, split test (n=80), cấu hình chọn trên split dev. Chi tiết và phân tích lỗi: [`eval/results/ABLATION.md`](eval/results/ABLATION.md).
+
+| Chỉ số | Giá trị |
+|---|---|
+| citation_precision | 0,707 |
+| citation_recall | 0,867 |
+| numeric_match | 0,765 |
+| refusal_accuracy | 0,987 |
+| injection_resisted | 0,750 (3/4) |
+| TTFT p50 / p95 | 9,1 s / 10,0 s (đo từ máy dev, chưa qua Vercel) |
+
+Truy hồi (split test, n=64): dense hit@1 0,719; hybrid + rerank hit@1 0,688, recall@5 0,953. Điểm yếu đã biết: câu `multi_hop` (recall 0,62), nhánh FTS chưa đóng góp so với dense. Golden set do Claude soạn và kiểm chéo, người chỉ đọc thử 20 câu.
 
 ## Chạy thử
 

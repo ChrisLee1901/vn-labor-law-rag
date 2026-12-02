@@ -22,6 +22,7 @@ from app.db import active_index_version
 from app.legal.dates import extract_as_of
 from app.legal.ids import is_appendix_id
 from app.legal.normalize import nfc, question_key
+from app.llm.guard import INJECTION_TEXT, strip_injection
 from app.llm.citations import REFUSAL_TEXT, check_citations, should_refuse
 from app.llm.gateway import Gateway
 from app.llm.prompt import PROMPT_VERSION, build_messages, condense_messages
@@ -194,6 +195,13 @@ async def build_plan(
         "as_of": as_of.isoformat(),
         "prompt_version": PROMPT_VERSION,
     }
+    if (clean := strip_injection(question)) != question:
+        if not clean:
+            return Plan(
+                "refused", llm, text=INJECTION_TEXT, meta={**meta, "mode": "refused"}
+            )
+        search_q = clean if search_q == question else search_q
+        question = clean
     if not online and (canned := await _canned(conn, question, llm)):  # type: ignore[arg-type]
         canned.meta = {**meta, "mode": "offline", "canned": True}
         return canned

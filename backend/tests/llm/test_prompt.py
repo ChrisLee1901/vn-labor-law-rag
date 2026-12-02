@@ -75,8 +75,8 @@ def test_appendix_header():
 
 def test_structure_and_as_of():
     msgs = build_messages("Câu hỏi?", SRC, [], AS_OF)
-    assert msgs[0]["role"] == "system" and "answer_v1" not in msgs[0]["content"]
-    assert PROMPT_VERSION == "answer_v1"
+    assert msgs[0]["role"] == "system" and "answer_v2" not in msgs[0]["content"]
+    assert PROMPT_VERSION == "answer_v2"
     assert REFUSAL_TEXT in msgs[0]["content"]
     assert "01/06/2026" not in msgs[0]["content"]
     u = msgs[-1]["content"]
@@ -162,8 +162,9 @@ def test_s1_floor_total_slack():
         "q", [doc(1, 1, content="y" * 9000)], [], AS_OF, max_context_chars=2000
     )
     assert (
-        sum(len(m["content"]) for m in msgs) <= 2000 + 300 + 200
-    )  # floor 300 + framing slack
+        sum(len(m["content"]) for m in msgs if m["role"] != "system")
+        <= 2000 + 300 + 200
+    )  # floor 300 + framing slack; system prompt không nằm trong ngân sách ngữ cảnh
 
 
 def test_history_strips_citations():

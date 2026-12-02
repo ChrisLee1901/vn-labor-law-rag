@@ -103,7 +103,7 @@ def test_trace_records_spans_redacted_input_and_metadata():
         {
             "index_version": 1,
             "mode": "rag",
-            "prompt_version": "answer_v1",
+            "prompt_version": "answer_v2",
             "as_of": "2026-01-01",
         },
     )
@@ -121,7 +121,7 @@ def test_trace_records_spans_redacted_input_and_metadata():
     assert upd["metadata"] == {
         "index_version": "1",
         "mode": "rag",
-        "prompt_version": "answer_v1",
+        "prompt_version": "answer_v2",
         "as_of": "2026-01-01",
     }
     assert "0912345678" not in upd["output"]

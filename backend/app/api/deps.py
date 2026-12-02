@@ -17,7 +17,7 @@ log = logging.getLogger(__name__)
 
 DB_DOWN = "Cơ sở dữ liệu tạm thời không khả dụng, vui lòng thử lại sau."
 LLM_TTL, TAU_TTL, PROBE_TIMEOUT = 15.0, 60.0, 2.0
-DEFAULT_TAU = 0.001
+DEFAULT_TAU = 0.0
 _llm_cache: dict[str | None, tuple[float, bool]] = {}
 _tau_cache: tuple[float, float] | None = None
 

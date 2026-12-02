@@ -67,3 +67,9 @@ Code v1 xong và đã qua review toàn nhánh. PR #1 (`feat/rag-v1` → `main`) 
 - Preview Vercel: Services + `--prebuilt` chạy được; e2e `docs`/`offline` đỏ cho tới khi preview đọc được index (DB giờ đã có dữ liệu, chạy lại là biết).
 - 16 câu trả lời dựng sẵn đã lưu. τ từ chối chỉnh 0,35 -> 0,001 trên dev.
 - Còn lại: ablation + A/B model (7.2), cải thiện multi_hop và nhánh FTS, spec offline/docs trên preview, video demo (người), Langfuse thật, deploy production (stage G), README có số liệu.
+
+## Cập nhật 2026-12-02 (sau cải thiện)
+
+- Cải thiện trên dev rồi chạy test một lần: precision 0,615 -> 0,707, recall 0,570 -> 0,867, numeric_match 0,471 -> 0,765, refusal_accuracy 0,763 -> 0,987; injection 1,0 -> 0,75 (q037 lọt). Xem `eval/results/ABLATION.md`.
+- Thay đổi: `answer_v2.md`, guard chống injection (`backend/app/llm/guard.py`), tắt chặn từ chối bằng điểm rerank (`refusal_tau` = 0, migration `20261202000100`, đã áp lên Supabase thật).
+- Chưa làm: A/B model, ablation breadcrumb, đo +1-hop refs, cải thiện multi_hop và FTS. Câu trả lời dựng sẵn sinh bằng v1; có thể sinh lại bằng v2.

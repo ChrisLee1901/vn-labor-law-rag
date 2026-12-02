@@ -63,7 +63,7 @@ def test_online_turn_two_emits_all_six_spans_with_metadata(lf, client):
         assert 0 < spans[name]["start"] <= spans[name]["end"], name
     md = spans["chat"]["metadata"]
     assert md["index_version"] == "1" and md["mode"] == "rag"
-    assert md["prompt_version"] == "answer_v1"
+    assert md["prompt_version"] == "answer_v2"
     assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", md["as_of"])
 
 
