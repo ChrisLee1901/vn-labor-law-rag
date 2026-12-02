@@ -133,11 +133,11 @@ jobs:
           SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
         run: |
           supabase link --project-ref "$SUPABASE_PROJECT_REF"
-          supabase db push --dry-run 2>&1 | tee dry-run.txt
-          { echo '### supabase db push --dry-run'; echo '```'; cat dry-run.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          supabase db push --linked --dry-run 2>&1 | tee dry-run.txt
+          { echo '### supabase db push --linked --dry-run'; echo '```'; cat dry-run.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           # Luật 5 CLAUDE.md: chỉ additive. Cố ý thì thêm `-- allow-destructive: <lý do>` vào file migration (hiện trong diff PR).
           python3 scripts/migration_guard.py dry-run.txt
-          supabase db push
+          supabase db push --linked
 
   deploy:
     needs: migrate
