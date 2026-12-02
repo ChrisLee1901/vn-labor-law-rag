@@ -5,7 +5,8 @@ import { toast } from "sonner";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
 import { Message, MessageContent } from "@/components/ui/message";
-import { Spinner } from "@/components/ui/spinner";
+import { Owl, type OwlState } from "@/components/mascot/owl";
+import { ThinkingDots } from "@/components/mascot/thinking-dots";
 import { messageInfo, type ChatMessage } from "@/lib/chat-types";
 import { AnswerMarkdown } from "./markdown";
 import { CitationContext } from "./citation";
@@ -13,7 +14,7 @@ import { Feedback } from "./feedback";
 
 export function UserMessage({ message }: { message: ChatMessage }) {
   return (
-    <Message align="end">
+    <Message align="end" className="reveal">
       <MessageContent>
         <Bubble variant="secondary" align="end" className="max-w-[90%] sm:max-w-[80%]">
           <BubbleContent className="rounded-md px-3 py-2 text-base whitespace-pre-wrap">{messageInfo(message).text}</BubbleContent>
@@ -56,8 +57,11 @@ export function AssistantMessage({ message, pending, activeSourceId, onSelectSou
     }
   }
 
+  const owl: OwlState = pending ? "thinking" : status?.mode === "offline" ? "sleepy" : status?.mode === "refused" ? "refuse" : "idle";
+
   return (
-    <Message>
+    <Message className="reveal gap-3">
+      <Owl state={owl} size={32} className="mt-1" />
       <MessageContent className="gap-3">
         {status?.mode === "offline" && (
           <Banner icon={<WifiOff className="size-4" />}>Mô hình đang tắt — đang hiển thị điều luật liên quan</Banner>
@@ -74,7 +78,7 @@ export function AssistantMessage({ message, pending, activeSourceId, onSelectSou
         </CitationContext.Provider>
         {pending && (
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Spinner /> {text ? "Đang trả lời…" : "Đang tìm điều luật liên quan…"}
+            {text ? "Đang trả lời…" : "Đang tìm điều luật liên quan…"} <ThinkingDots />
           </p>
         )}
         {!pending && warning && (

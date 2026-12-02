@@ -91,6 +91,14 @@
   --chart-4: oklch(0.7 0.02 255);
   --chart-5: oklch(0.85 0.01 255);
   --radius: 0.375rem;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --owl-body: oklch(0.34 0.07 255);
+  --owl-wing: oklch(0.27 0.06 255);
+  --owl-belly: oklch(0.93 0.025 85);
+  --owl-eye: oklch(0.99 0.004 85);
+  --owl-ink: oklch(0.2 0.03 255);
+  --owl-beak: oklch(0.78 0.14 75);
   --measure: 68ch;
   --sidebar: oklch(0.97 0.005 85);
   --sidebar-foreground: oklch(0.22 0.03 255);
@@ -131,6 +139,9 @@
   --status-down: oklch(0.32 0.08 25);
   --status-down-foreground: oklch(0.88 0.08 25);
   --chart-1: oklch(0.92 0.012 85);
+  --owl-body: oklch(0.5 0.08 255);
+  --owl-wing: oklch(0.42 0.07 255);
+  --owl-belly: oklch(0.88 0.025 85);
   --chart-2: oklch(0.75 0.06 255);
   --chart-3: oklch(0.78 0.1 80);
   --chart-4: oklch(0.55 0.03 255);
@@ -171,4 +182,59 @@
       scroll-behavior: auto !important;
     }
   }
+}
+
+/* ---------- Chuyển động: chỉ transform + opacity; tắt hẳn khi người dùng chọn giảm chuyển động. ---------- */
+@keyframes reveal {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes owl-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2.5px); } }
+@keyframes owl-blink { 0%, 91%, 100% { transform: scaleY(0); } 93%, 96% { transform: scaleY(1); } }
+@keyframes owl-look { 0%, 100% { transform: translateX(-2px); } 50% { transform: translateX(2px); } }
+@keyframes owl-hop { 0% { transform: translateY(0); } 35% { transform: translateY(-6px); } 70% { transform: translateY(0); } 85% { transform: translateY(-2px); } 100% { transform: translateY(0); } }
+@keyframes owl-shake { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-7deg); } 50% { transform: rotate(6deg); } 80% { transform: rotate(-3deg); } }
+@keyframes owl-z { 0% { opacity: 0; transform: translate(0, 4px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(5px, -9px); } }
+@keyframes owl-dot { 0%, 80%, 100% { opacity: 0.25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+@keyframes wiggle { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-8deg); } 75% { transform: rotate(8deg); } }
+
+.reveal { animation: reveal 0.5s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 70ms); }
+.page-in { animation: reveal 0.35s var(--ease-out) both; }
+
+/* Cú mèo (components/mascot/owl.tsx). Màu lấy từ token --owl-*; đổi trạng thái qua data-state. */
+.owl { overflow: visible; }
+.owl .owl-all, .owl .owl-lid, .owl .owl-pupils, .owl .owl-z, .owl .owl-dots circle { transform-box: fill-box; transform-origin: center; }
+.owl .owl-lid { transform: scaleY(0); transform-origin: 50% 0; }
+.owl .owl-happy-eyes, .owl .owl-dots, .owl .owl-z { opacity: 0; }
+.owl[data-state="idle"] .owl-all, .owl[data-state="happy"] .owl-all { transform-origin: 50% 100%; }
+.owl[data-state="idle"] .owl-all { animation: owl-float 3.8s ease-in-out infinite; }
+.owl[data-state="idle"] .owl-lid, .owl[data-state="thinking"] .owl-lid { animation: owl-blink 5.5s infinite; }
+.owl[data-state="thinking"] .owl-pupils { animation: owl-look 1.6s ease-in-out infinite; }
+.owl[data-state="thinking"] .owl-dots { opacity: 1; }
+.owl[data-state="thinking"] .owl-dots circle { animation: owl-dot 1.2s ease-in-out infinite; }
+.owl[data-state="thinking"] .owl-dots circle:nth-child(2) { animation-delay: 0.15s; }
+.owl[data-state="thinking"] .owl-dots circle:nth-child(3) { animation-delay: 0.3s; }
+.owl[data-state="happy"] .owl-all { animation: owl-hop 0.7s var(--ease-out) 1; }
+.owl[data-state="happy"] .owl-happy-eyes { opacity: 1; }
+.owl[data-state="happy"] .owl-eyes { opacity: 0; }
+.owl[data-state="sleepy"] .owl-lid { transform: scaleY(1); }
+.owl[data-state="sleepy"] .owl-z { animation: owl-z 3s ease-out infinite; }
+.owl[data-state="sleepy"] .owl-z:nth-of-type(2) { animation-delay: 1.5s; }
+.owl[data-state="refuse"] .owl-all { transform-origin: 50% 90%; animation: owl-shake 0.7s ease-in-out 2; }
+.group:hover .owl[data-state="idle"] .owl-all { animation: wiggle 0.5s var(--ease-out) 1; }
+
+.thinking-dots span { display: inline-block; width: 0.3rem; height: 0.3rem; margin-inline: 0.1rem; border-radius: 9999px; background: currentColor; animation: owl-dot 1.2s ease-in-out infinite; }
+.thinking-dots span:nth-child(2) { animation-delay: 0.15s; }
+.thinking-dots span:nth-child(3) { animation-delay: 0.3s; }
+
+/* Hiện dần khi cuộn tới (chỉ trình duyệt hỗ trợ scroll-driven animation; còn lại hiện ngay). */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .reveal-scroll { animation: reveal linear both; animation-timeline: view(); animation-range: entry 0% entry 30%; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal, .page-in, .reveal-scroll, .owl *, .thinking-dots span { animation: none !important; }
+  .owl[data-state="thinking"] .owl-dots, .owl[data-state="sleepy"] .owl-z { opacity: 1; }
 }

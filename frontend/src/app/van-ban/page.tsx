@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Owl } from "@/components/mascot/owl";
 import { DocsError } from "@/components/docs/docs-error";
 import { EffectivenessBadge } from "@/components/effectiveness-badge";
 import type { DocSummary } from "@/lib/api-types";
@@ -18,9 +19,12 @@ export const metadata: Metadata = {
 // (xem api-server.ts). Không thêm `cache: "no-store"`/`fetchCache`: sẽ tắt cache 1 giờ.
 export const dynamic = "force-dynamic";
 
-function DocCard({ doc, now }: { doc: DocSummary; now: Date }) {
+function DocCard({ doc, now, index }: { doc: DocSummary; now: Date; index: number }) {
   return (
-    <li className="space-y-3 rounded-md border bg-card p-4">
+    <li
+      className="reveal space-y-3 rounded-md border bg-card p-4 transition duration-200 ease-out hover:-translate-y-0.5 hover:border-ring/40 hover:shadow-md"
+      style={{ "--i": Math.min(index, 8) } as React.CSSProperties}
+    >
       <div className="space-y-1">
         {doc.number && <p className="text-sm font-medium text-muted-foreground">{doc.number}</p>}
         <h2 className="text-lg leading-snug [overflow-wrap:anywhere]">
@@ -50,18 +54,21 @@ export default async function DocsPage() {
 
   return (
     <div className="space-y-6">
-      <header className="space-y-2">
-        <h1 className="text-2xl sm:text-3xl">Văn bản pháp luật</h1>
-        <p className="max-w-[var(--measure)] text-muted-foreground">
-          Các văn bản trợ lý dùng làm căn cứ. Đang hiệu lực xếp trước, trong mỗi nhóm văn bản mới nhất xếp trước.
-        </p>
+      <header className="flex items-center justify-between gap-4">
+        <div className="space-y-2">
+          <h1 className="text-2xl sm:text-3xl">Văn bản pháp luật</h1>
+          <p className="max-w-[var(--measure)] text-muted-foreground">
+            Các văn bản trợ lý dùng làm căn cứ. Đang hiệu lực xếp trước, trong mỗi nhóm văn bản mới nhất xếp trước.
+          </p>
+        </div>
+        <Owl size={88} className="hidden sm:block" />
       </header>
       {docs?.length === 0 ? (
         <p className="text-muted-foreground">Chưa có văn bản nào.</p>
       ) : docs ? (
         <ul className="grid gap-4 sm:grid-cols-2">
-          {sortDocs(docs, now).map((d) => (
-            <DocCard key={d.code} doc={d} now={now} />
+          {sortDocs(docs, now).map((d, i) => (
+            <DocCard key={d.code} doc={d} now={now} index={i} />
           ))}
         </ul>
       ) : (
