@@ -10,7 +10,7 @@ const POLL_MS = 30_000;
 
 const VIEW: Record<State, { label: string; box: string; dot: string }> = {
   checking: { label: "Đang kiểm tra…", box: "bg-status-offline text-status-offline-foreground", dot: "bg-current opacity-40" },
-  online: { label: "Mô hình trực tuyến", box: "bg-status-online text-status-online-foreground", dot: "bg-current" },
+  online: { label: "Mô hình trực tuyến", box: "bg-status-online text-status-online-foreground", dot: "bg-current motion-safe:animate-pulse" },
   offline: { label: "Chế độ ngoại tuyến", box: "bg-status-offline text-status-offline-foreground", dot: "bg-current" },
   down: { label: "Mất kết nối dữ liệu", box: "bg-status-down text-status-down-foreground", dot: "bg-current" },
 };

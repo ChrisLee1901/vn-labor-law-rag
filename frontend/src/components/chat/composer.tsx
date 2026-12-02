@@ -55,14 +55,14 @@ export function Composer({ busy, onSend, onStop, inputRef }: Props) {
           placeholder="Nhập câu hỏi về pháp luật lao động hoặc BHXH…"
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={onKeyDown}
-          className="max-h-40 min-h-11 resize-none bg-background"
+          className="max-h-40 min-h-11 resize-none bg-background transition-shadow duration-200 focus-visible:shadow-md"
         />
         {busy ? (
           <Button type="button" size="lg" variant="outline" aria-label="Dừng" onClick={onStop} className="h-11 shrink-0">
             <Square className="fill-current" /> Dừng
           </Button>
         ) : (
-          <Button type="submit" size="lg" aria-label="Gửi" disabled={!trimmed} className="h-11 shrink-0">
+          <Button type="submit" size="lg" aria-label="Gửi" disabled={!trimmed} className="h-11 shrink-0 transition-transform duration-150 enabled:hover:-translate-y-0.5 enabled:active:scale-95">
             <SendHorizontal /> <span className="hidden sm:inline">Gửi</span>
           </Button>
         )}
