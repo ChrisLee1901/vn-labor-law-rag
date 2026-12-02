@@ -58,7 +58,7 @@ Từ 153 câu đạt luật giữ, chọn 120 theo quota (các câu thừa khôn
 ## Hạn chế đã biết
 
 - Nhãn do một "người chú giải" LLM (Claude) sinh, verifier cũng là LLM cùng họ: có thể chung thiên lệch; chưa phải nhãn chuyên gia luật.
-- Kiểm tra thủ công 20 câu (`review_sample.csv`, seed 42) **đang chờ**: kết quả đúng/sai sẽ điền vào đây. Kết quả: _chưa có_.
+- Kiểm tra 20 câu (`review_sample.csv`, seed 42), 2026-12-02, **bởi trợ lý đối chiếu với toàn văn Điều trong kho local** (`eval/index/v1.articles.parquet`), không phải chuyên gia luật: 19/20 đúng. Mỗi câu có gold được kiểm tra `source_quote` có nằm trong Điều gold và các số trong đáp án khớp văn bản; 6 câu từ chối (q082, q015, q036, q014, q005, q030) được kiểm tra kho không có quy định tương ứng (q036: NĐ 145 Điều 55 chỉ nhắc "hỗ trợ xăng xe" như khoản không tính vào lương, không có mức tối thiểu; q005: Luật BHXH chỉ nêu chung "bị xử phạt vi phạm hành chính", không có mức phạt). **Phát hiện: q087 (split test) thiếu gold `ND399-2026:D3:K1`**: đáp án nêu cả mức 2026 (NĐ 293 Điều 3) và 2027 (5.080.000 theo NĐ 399 Điều 3), nhưng gold chỉ có NĐ 293. Số liệu và đáp án đúng; chỉ nhãn gold thiếu một Điều nên recall truy xuất của câu này bị đánh thấp. Chưa sửa nhãn vì q087 thuộc split test đã báo cáo (sửa sẽ làm số liệu không so sánh được); nếu sửa thì chạy lại eval test và ghi rõ.
 - Câu temporal phụ thuộc ND399-2026 (chưa có hiệu lực, hiệu lực 2027-01-01): nếu văn bản được sửa/hoãn trước ngày đó thì đáp án có thể lệch.
 - Quy tắc giữ chỉ yêu cầu gold giao nhau >= 1 id, không so khớp văn bản đáp án của verifier với đáp án ứng viên.
 - Id điểm của khoản không số (điểm đứng trước mọi khoản) không có dạng hợp lệ `D:K:p`; gold của các trường hợp đó ở cấp Điều.

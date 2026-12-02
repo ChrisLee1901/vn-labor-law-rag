@@ -16,7 +16,7 @@ docs:
     source_url: https://congbao.chinhphu.vn/van-ban/van-ban-hop-nhat-so-18-vbhn-vpqh-468971.htm
     page: https://congbao.chinhphu.vn/van-ban/van-ban-hop-nhat-so-18-vbhn-vpqh-468971.htm
 
-  # TODO(USER): xác minh tình trạng trên vbpl.vn (tra cứu web: chỉ có dự thảo sửa đổi 2026, chưa thấy NĐ sửa đổi được ban hành)
+  # TODO(USER): xác minh tình trạng trên vbpl.vn. 2026-12-02: vbpl.vn chặn IP (403) và thuvienphapluat.vn đòi Cloudflare nên chưa đọc được trang gốc; kết quả tìm kiếm web (chưa kiểm chứng, một nguồn) cho rằng NĐ 145 đã được sửa một phần bởi NĐ 35/2022/NĐ-CP (hiệu lực 15/07/2022) và NĐ 10/2024/NĐ-CP (hiệu lực 25/03/2024), trạng thái "hết hiệu lực một phần". Chưa đổi `status`/`amends` cho tới khi đối chiếu bản gốc. Chưa biết các Điều bị sửa có trùng Điều mà kho và bộ golden dùng (ví dụ Điều 70) hay không: cần chủ repo mở bản hợp nhất trên vbpl.vn hoặc Công báo để kiểm tra.
   - code: ND145-2020
     number: 145/2020/NĐ-CP
     short_title: Điều kiện lao động và quan hệ lao động
