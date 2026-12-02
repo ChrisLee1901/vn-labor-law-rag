@@ -395,3 +395,20 @@ def test_as_of_carries_over_from_earlier_user_turn(client, monkeypatch):
             client, "Còn vùng II?", hist
         )  # offline: không condense, vẫn quét lượt trước
     assert [d.isoformat() for d in seen] == ["2027-01-01"]
+
+
+def test_question_with_two_years_retrieves_for_each(client, monkeypatch):
+    seen = []
+    real = chat_mod.retrieve
+
+    async def spy(question, as_of, *a, **kw):
+        seen.append(as_of)
+        return await real(question, as_of, *a, **kw)
+
+    monkeypatch.setattr(chat_mod, "retrieve", spy)
+    with Gateway():
+        ask(
+            client,
+            "Lương tối thiểu tháng vùng II năm 2026 và năm 2027 chênh nhau bao nhiêu?",
+        )
+    assert [d.isoformat() for d in seen] == ["2026-12-31", "2027-01-01"]

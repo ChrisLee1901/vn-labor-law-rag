@@ -28,19 +28,29 @@ def _date(y: int, m: int, d: int) -> date | None:
         return None
 
 
-def extract_as_of(q: str, today: date) -> date:
-    """ "từ 1/1/2027" -> 2027-01-01; "năm 2027" -> 2027-01-01 nếu năm > năm nay, ngược lại 31/12; mặc định `today`."""
+def extract_as_ofs(q: str, today: date) -> list[date]:
+    """Mọi mốc cùng mức chính xác cao nhất trong câu, theo thứ tự xuất hiện, bỏ trùng; không có thì [today].
+    "năm 2026 và năm 2027" -> [2026-12-31, 2027-01-01]; mức cao hơn (ngày đủ > tháng/năm > năm) thắng."""
     n = strip_diacritics(nfc(q)).lower()
     n = _CITED.sub(" ", n)
     for rx in (_DMY, _LONG):
-        for m in rx.finditer(n):
-            if d := _date(int(m[3]), int(m[2]), int(m[1])):
-                return d
-    for m in _MONTH.finditer(n):
-        if d := _date(int(m[2]), int(m[1]), 1):
-            return d
+        found = [
+            d for m in rx.finditer(n) if (d := _date(int(m[3]), int(m[2]), int(m[1])))
+        ]
+        if found:
+            return list(dict.fromkeys(found))
+    found = [d for m in _MONTH.finditer(n) if (d := _date(int(m[2]), int(m[1]), 1))]
+    if found:
+        return list(dict.fromkeys(found))
+    found = []
     for m in _YEAR.finditer(n):
         y = int(m[1])
         if 1990 <= y <= 2100 and not _LAW_BEFORE.search(n[: m.start()]):
-            return date(y, 1, 1) if y > today.year else date(y, 12, 31)
-    return today
+            found.append(date(y, 1, 1) if y > today.year else date(y, 12, 31))
+    return list(dict.fromkeys(found)) or [today]
+
+
+def extract_as_of(q: str, today: date) -> date:
+    """ "từ 1/1/2027" -> 2027-01-01; "năm 2027" -> 2027-01-01 nếu năm > năm nay, ngược lại 31/12; mặc định `today`.
+    Nhiều mốc thì lấy mốc đầu (xem `extract_as_ofs`)."""
+    return extract_as_ofs(q, today)[0]
