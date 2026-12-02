@@ -101,12 +101,16 @@ LLAMA_RUN = r"""# [3] llama-server on GPU 0 (Qwen3-8B Q5_K_M, thinking off)
 import glob, json, os, subprocess
 from huggingface_hub import hf_hub_download
 
-ggufs = sorted(glob.glob("/kaggle/input/**/*.gguf", recursive=True), key=lambda p: "Q5_K_M" not in p)
+# A/B model: đặt cả hai biến để tải model khác từ Hugging Face (bỏ qua dataset). Để trống = Qwen3-8B Q5_K_M mặc định.
+# Ví dụ: MODEL_REPO, MODEL_FILE = "unsloth/Qwen3.5-9B-GGUF", "Qwen3.5-9B-Q4_K_M.gguf"
+#        MODEL_REPO, MODEL_FILE = "MaziyarPanahi/Vi-Qwen2-7B-RAG-GGUF", "Vi-Qwen2-7B-RAG.Q5_K_M.gguf"
+MODEL_REPO, MODEL_FILE = "", ""
+ggufs = [] if MODEL_REPO else sorted(glob.glob("/kaggle/input/**/*.gguf", recursive=True), key=lambda p: "Q5_K_M" not in p)
 if ggufs:
     GGUF = ggufs[0]
 else:
-    print("dataset qwen3-8b-gguf not attached -> downloading from Hugging Face")
-    GGUF = hf_hub_download("Qwen/Qwen3-8B-GGUF", "Qwen3-8B-Q5_K_M.gguf", local_dir="/kaggle/working/models",
+    print("downloading from Hugging Face:", MODEL_REPO or "Qwen/Qwen3-8B-GGUF")
+    GGUF = hf_hub_download(MODEL_REPO or "Qwen/Qwen3-8B-GGUF", MODEL_FILE or "Qwen3-8B-Q5_K_M.gguf", local_dir="/kaggle/working/models",
                            token=os.environ["HF_TOKEN"])
 os.environ["LLM_MODEL"] = os.path.basename(GGUF)
 print("GGUF:", GGUF)
