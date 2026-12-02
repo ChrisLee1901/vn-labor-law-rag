@@ -131,6 +131,10 @@ Luồng một câu hỏi:
 3. Rerank, giữ 6 Điều cha, mở rộng 1 bước theo tham chiếu chéo (tối đa 4 đoạn).
 4. Dựng prompt có nguồn, stream câu trả lời, kiểm tra trích dẫn.
 
+![Sơ đồ kiến trúc chi tiết toàn hệ thống](docs/diagrams/architecture.png)
+
+Sơ đồ chi tiết toàn hệ thống (6 vùng: người dùng, Vercel, Supabase, Kaggle, pipeline ngoại tuyến, CI/CD): [`docs/diagrams/architecture.excalidraw`](docs/diagrams/architecture.excalidraw). Mở bằng [excalidraw.com](https://excalidraw.com) (Open, hoặc kéo thả file) hoặc extension Excalidraw trong VS Code.
+
 Chi tiết: [`docs/architecture.md`](docs/architecture.md). Lý do từng lựa chọn: [`docs/adr/`](docs/adr/).
 
 ## Công nghệ
