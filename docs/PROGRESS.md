@@ -1,9 +1,9 @@
-# Tiến độ dự án (cập nhật 2026-11-28)
+# Tiến độ dự án (cập nhật 2026-12-02)
 
 Nguồn chi tiết: plan `docs/superpowers/plans/2026-11-22-vietnamese-legal-rag.md` (checkbox), checklist cho chủ repo `docs/user-checklist.md`, kết quả spike `docs/spikes.md`. File này chỉ là bản tóm tắt để theo dõi. Không ghi secret, tên miền tunnel hay ID tài khoản ở đây (repo public).
 
 ## 1. Hiện trạng một dòng
-Code v1 xong và đã qua review toàn nhánh. PR #1 (`feat/rag-v1` → `main`) có CI xanh (`ci-ok`). Chưa merge. Phần chạy thật trên Kaggle đã qua 3 spike (build llama.cpp, SSE qua ngrok, smoke LLM). Còn spike Vercel và Supabase, ingest và eval thật, deploy.
+Production đã chạy: https://vn-labor-law-rag.vercel.app (`/api/health` trả `db: ok`, mô hình ngoại tuyến khi Kaggle tắt). PR #1, #10, #11, #12 đã merge; CD (migrate + deploy) chạy từ `main`. Còn lại: A/B model, Langfuse/Upstash thật, branch protection, video demo, xác minh NĐ 145/2020 (xem mục cuối).
 
 ## 2. Đã xong
 | Mảng | Nội dung | Trạng thái |
@@ -23,11 +23,12 @@ Code v1 xong và đã qua review toàn nhánh. PR #1 (`feat/rag-v1` → `main`) 
 - **2.3 smoke LLM live (ĐẠT):** TTFT p50 0,77 s, 36,5 tok/s, embed 1024 chiều, rerank đúng thứ tự, tiếng Việt có dấu đúng. `serve.ipynb` đã chạy tới READY.
 - Còn lại của mục 0.x: spike Vercel (0.4) và Supabase (0.5) chưa chạy.
 
-## 4. Việc của chủ repo (theo thứ tự)
-1. Đặt `LLM_BASE_URL` (= `https://<NGROK_DOMAIN>`, không có `/v1`) và `LLM_API_KEY` (= `GATEWAY_API_KEY`) vào Vercel env (Production + Preview). Sau mỗi buổi dùng Kaggle: **Stop session**.
-2. Lấy lại / đặt mật khẩu DB Supabase mới (đã quên mật khẩu cũ, project còn trống nên không ảnh hưởng) rồi cập nhật `DATABASE_URL` nếu đổi.
-3. Giai đoạn E (spike Vercel Services), F (ingest thật, đọc thử 20 câu golden, xác minh NĐ 145/2020 trên vbpl.vn, eval thật), G (deploy production, WAF, keep-alive), H, I (video demo): xem checklist.
-4. Chưa merge PR #1 trước giai đoạn G (merge sẽ kích hoạt `migrate`/`deploy-prod` khi chưa có secret).
+## 4. Việc của chủ repo
+1. Bật branch protection cho `main` (require PR + check `ci-ok`).
+2. Xác minh NĐ 145/2020 trên vbpl.vn; đọc 20 câu mẫu (`review_sample.csv`) và ghi kết quả vào DATASET_CARD.
+3. Quay video/GIF demo.
+4. Tạo Langfuse và Upstash, đặt key vào Vercel env nếu muốn bật tracing và rate limit.
+5. Sau mỗi buổi dùng Kaggle: **Stop session**.
 
 ## 5. Việc của trợ lý (không cần chủ repo)
 - Task 7.2 (ablation: cờ `--no-breadcrumb` cho ingest, script sinh `ABLATION.md`, biến thể model A/B trong notebook).
@@ -50,7 +51,7 @@ Code v1 xong và đã qua review toàn nhánh. PR #1 (`feat/rag-v1` → `main`) 
 - Vercel Services + `vercel deploy --prebuilt`, khóa `functions` trong `vercel.json`, Hobby 1 region với `syd1`, `--env` kèm `--prebuilt`.
 - Qwen3 token/ký tự tiếng Việt so với slot 8.192 token (chưa đo `/tokenize`); `executemany`/`for share` qua pooler 6543 (kiểm ở lần ingest thật).
 - Phụ lục địa bàn NĐ 399/2026 không lấy được từ Công báo → từ 01/01/2027 câu hỏi "phường X thuộc vùng nào" thiếu nguồn (đã ghi trong DATASET_CARD, trang Giới thiệu, `legal_docs.yaml`).
-- `legal_docs.status` đang tĩnh: cần xử lý trước 01/01/2027 (ND293 vẫn báo còn hiệu lực).
+- `legal_docs.status` (cột DB) vẫn tĩnh, nhưng API `/api/docs` đã suy ra trạng thái theo ngày (`derive_status`), nên ND293 chuyển "hết hiệu lực" đúng 01/01/2027.
 - Chưa đo ảnh hưởng của sửa FTS (bỏ dấu) lên retrieval vì chưa có index đóng băng.
 - Cổng Docker 54329 nằm trong dải loại trừ của Windows trên máy dev (agent đã dùng cổng khác qua `TEST_DATABASE_URL`).
 - Nợ nhỏ còn trong sổ ghi chép (ledger nội bộ `.superpowers/`, không commit): ~40 mục Minor được phân loại FIX-LATER/WONTFIX.
@@ -73,3 +74,10 @@ Code v1 xong và đã qua review toàn nhánh. PR #1 (`feat/rag-v1` → `main`) 
 - Cải thiện trên dev rồi chạy test một lần: precision 0,615 -> 0,707, recall 0,570 -> 0,867, numeric_match 0,471 -> 0,765, refusal_accuracy 0,763 -> 0,987; injection 1,0 -> 0,75 (q037 lọt). Xem `eval/results/ABLATION.md`.
 - Thay đổi: `answer_v2.md`, guard chống injection (`backend/app/llm/guard.py`), tắt chặn từ chối bằng điểm rerank (`refusal_tau` = 0, migration `20261202000100`, đã áp lên Supabase thật).
 - Chưa làm: A/B model, ablation breadcrumb, đo +1-hop refs, cải thiện multi_hop và FTS. Câu trả lời dựng sẵn sinh bằng v1; có thể sinh lại bằng v2.
+
+## Cập nhật 2026-12-02 (production và giao diện)
+
+- Deploy production chạy qua CD sau khi sửa điều kiện `!cancelled()` (PR #11) và `supabase db push --linked` (PR #10). `NEXT_PUBLIC_SITE_URL` từng bị lặp `https://`, đã sửa; `docs.spec` xanh trên production.
+- PR #12: mascot Cú Luật, animation, template chuyển trang.
+- Đã xóa file spike (endpoint, workflow, script, test). Workflow `keepalive` chạy tay thành công.
+- Chưa làm: A/B model, canned answers sinh lại bằng answer_v2, Langfuse/Upstash, branch protection.

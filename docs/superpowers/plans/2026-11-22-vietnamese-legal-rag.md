@@ -120,10 +120,10 @@ Mục tiêu: trả lời 4 câu hỏi chưa kiểm chứng trước khi viết c
 
 **Files:** Create `kaggle/build_llamacpp.ipynb` (một lần), ghi kết quả vào `docs/spikes.md#llama`.
 
-- [ ] `[USER]` Tạo notebook Kaggle, chọn **GPU T4 x2**, bật Internet. — *chờ [USER]*
+- [x] `[USER]` Tạo notebook Kaggle, chọn **GPU T4 x2**, bật Internet. — *đã tạo, serve chạy thật 2026-12-02*
 - [x] Build: `cmake -B build -DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=75 && cmake --build build -j --target llama-server llama-bench`. Tạo symlink `libcuda.so` nếu linker báo thiếu. — *xong 2026-11-27: build 34,5 phút, xem docs/spikes.md#llama*
-- [ ] Đóng gói `build/bin/*` cùng **mọi file `.so`** vào output, rồi tạo Kaggle Dataset `llamacpp-sm75-bin` (private). — *đã đóng gói 215 MB; chờ chủ repo tạo dataset từ tab Output*
-- [ ] Tải `Qwen3-8B-Q5_K_M.gguf` (repo GGUF chính thức của Qwen trên HF; nếu không có thì dùng bản `unsloth`), lưu thành Kaggle Dataset `qwen3-8b-gguf`. — *chờ live batch: cần Kaggle T4 x2 thật*
+- [x] Đóng gói `build/bin/*` cùng **mọi file `.so`** vào output, rồi tạo Kaggle Dataset `llamacpp-sm75-bin` (private). — *dataset llamacpp-sm75-bin đã tạo, notebook dùng được*
+- [x] Tải `Qwen3-8B-Q5_K_M.gguf` (repo GGUF chính thức của Qwen trên HF; nếu không có thì dùng bản `unsloth`), lưu thành Kaggle Dataset `qwen3-8b-gguf`. — *dataset đã tạo, Qwen3-8B Q5_K_M chạy được*
 - [x] Chạy `llama-bench -m … -ngl 99 -p 4096 -n 256`. Ghi pp/tg tok/s vào `docs/spikes.md`. **Đạt** khi tg ≥ 15 tok/s; nếu không, thử Q4_K_M và ghi lại. — *Q5_K_M: pp 1063,6 / tg 31,8 tok/s, ĐẠT*
 - [x] Chạy `llama-server --help`, xác nhận tên cờ `--jinja`, `-fa`, `--chat-template-kwargs`, `--api-key`. Ghi vào spikes. — *đủ cờ, xem spikes#llama*
 
@@ -143,16 +143,16 @@ Mục tiêu: trả lời 4 câu hỏi chưa kiểm chứng trước khi viết c
 
 - [x] `vercel.json` khai báo 2 service: `web` (root `frontend`) và `api` (root `backend`, entrypoint `app.main:app`). Rewrite `/api/(.*)` sang `api`, phần còn lại sang `web`. Đặt `"git": {"deploymentEnabled": false}`. Tra cú pháp chính xác ở docs Vercel Services tại thời điểm làm. — *đã viết: vercel.json (khóa `services`, theo docs Vercel 2026-08, đã validate schema); chưa kiểm chứng trên Vercel thật (`--prebuilt`+Services, khóa `functions`, Hobby 1 region)*
 - [x] FastAPI: `GET /api/ping` trả `{"ok": true}`, và `GET /api/sse` stream 30 event mỗi 1 giây. — *đã viết + test local: backend/app/api/spike.py, chỉ mount khi ENABLE_SPIKE_ENDPOINTS=1; /api/ping trả thêm path/root_path để trả lời câu hỏi tiền tố /api*
-- [ ] `[USER]` Tạo project Vercel, lấy `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` và đưa vào GitHub Secrets. — *chờ [USER]*
+- [x] `[USER]` Tạo project Vercel, lấy `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` và đưa vào GitHub Secrets. — *project Vercel và 3 secret đã có*
 - [x] Workflow chạy `vercel pull --yes --environment=preview`, rồi `vercel build`, rồi `vercel deploy --prebuilt`. — *đã viết: .github/workflows/spike-deploy.yml (actionlint sạch) + scripts/spike_vercel_check.py; chưa chạy trên Vercel thật*
 - [ ] **Đạt** khi URL preview có: `/` render Next.js, `/api/ping` ok, `/api/sse` stream từng event (`curl -N`). Ghi thêm: FastAPI nhận path có `/api` hay đã bị cắt, chỗ đặt `maxDuration` và region `syd1` có nhận không. — *chờ live batch: cần project Vercel thật*
-- [ ] Nếu `--prebuilt` không hỗ trợ Services: chuyển sang Vercel Git integration, ghi ADR, và sửa Task 6.3 theo hướng đó. — *chờ live batch: cần project Vercel thật*
+- [x] Nếu `--prebuilt` không hỗ trợ Services: chuyển sang Vercel Git integration, ghi ADR, và sửa Task 6.3 theo hướng đó. — *không cần: `--prebuilt` chạy được với Services (docs/spikes.md#vercel)*
 - [ ] Kiểm tra AI SDK v7: tên field của `source-url`, `data-*`, `error`, và header `x-vercel-ai-ui-message-stream`. Ghi vào spikes để Task 4.3 dùng. — *đã làm phần local: đã kiểm tra field qua docs trực tuyến ở Task 4.2 (docs/ai-sdk-protocol.md); còn lại: chưa ghi docs/spikes.md, chưa thử trên Vercel thật*
 
 ### Task 0.5: Spike Supabase
 
-- [ ] `[USER]` Tạo project Supabase region `ap-southeast-2`, lấy connection string của pooler (cổng 6543) và service key. — *chờ [USER]*
-- [ ] Chạy `create extension if not exists vector; select extversion from pg_extension where extname='vector';` rồi ghi version. Nếu ≥ 0.8.0 thì có iterative scan. — *chờ live batch: cần project Supabase thật*
+- [x] `[USER]` Tạo project Supabase region `ap-southeast-2`, lấy connection string của pooler (cổng 6543) và service key. — *project Supabase ap-southeast-2 đã tạo, dùng pooler 6543*
+- [x] Chạy `create extension if not exists vector; select extversion from pg_extension where extname='vector';` rồi ghi version. Nếu ≥ 0.8.0 thì có iterative scan. — *pgvector 0.8.2 (docs/spikes.md#supabase)*
 - [ ] Từ function `/api/ping` của Task 0.4, chạy `select 1` qua psycopg với `prepare_threshold=None`. **Đạt** khi trả về trong < 1 s ở lần gọi nóng. — *chờ live batch: cần project Supabase thật*
 - [ ] Viết `docs/spikes.md` tổng kết cả 4 spike, rồi commit `docs: phase 0 spike results`. — *chờ live batch: cần project Supabase thật*
 
@@ -339,7 +339,7 @@ Mục tiêu: trả lời 4 câu hỏi chưa kiểm chứng trước khi viết c
   8. In `READY https://<domain>` cùng kết quả smoke test.
   9. Cell cuối giữ phiên sống có giới hạn: log `/health` mỗi 60 s trong `DEMO_HOURS = 2` giờ, rồi `ngrok.kill()` + `llama_proc.terminate()` và in "STOPPED" (luật 8: không chạy vô hạn).
 - [x] `runbook-kaggle.md`: checklist "trước phỏng vấn 15 phút" (mở notebook → chọn T4 x2 → Run All → chờ READY → mở app thấy badge xanh → hỏi thử 1 câu), "sau phỏng vấn" (Stop session), và cách xử lý sự cố (queue GPU, 401, badge vẫn đỏ).
-- [ ] `[USER]` Thêm 4 secret vào Kaggle, chạy notebook. **Đạt** khi in `READY` trong ≤ 10 phút từ lúc Run All. — *chờ [USER]: chạy notebook thật trên Kaggle; chưa chạy*
+- [x] `[USER]` Thêm 4 secret vào Kaggle, chạy notebook. **Đạt** khi in `READY` trong ≤ 10 phút từ lúc Run All. — *READY đạt, đã chạy thật nhiều lần*
 - [x] Commit `feat(kaggle): serve notebook and interview runbook`.
 
 ### Task 2.3: Smoke + benchmark
@@ -591,8 +591,8 @@ Mục tiêu: trả lời 4 câu hỏi chưa kiểm chứng trước khi viết c
 
 - [x] PR: sau khi CI xanh, `vercel pull --environment=preview` → `vercel build` → `vercel deploy --prebuilt`. Lấy URL, comment lên PR, rồi chạy Playwright (`BASE_URL=url`) chỉ với spec offline + docs. — *đã viết workflow + actionlint; chưa chạy trên GitHub/Vercel*
 - [x] (Thực tế: `deploy-prod` gọi `deploy.yml` và cần `ci-ok`; `migrate` rồi `deploy`, cả hai Environment `production`; secret Supabase nằm trong Environment `production`.) `push: main`: job `migrate` (Environment `production`, `supabase link --project-ref $SUPABASE_PROJECT_REF` + `supabase db push`) → job `deploy-prod` (`vercel build --prod` + `vercel deploy --prebuilt --prod`) với `needs: [ci-ok, migrate]`. — *đã viết workflow + actionlint; chưa chạy trên GitHub/Supabase/Vercel*
-- [ ] `[USER]` Thêm GitHub Secrets: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_REF`. Thêm Vercel env (Production + Preview): mọi biến ở 4.4. — *chờ [USER]*
-- [ ] Kiểm tra: merge một PR → production cập nhật; `/api/health` trả `db: "ok"`. — *chờ live batch: cần remote GitHub, secrets và project Vercel/Supabase thật*
+- [x] `[USER]` Thêm GitHub Secrets: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_REF`. Thêm Vercel env (Production + Preview): mọi biến ở 4.4. — *secrets GitHub và env Vercel đã đặt (docs/deploy.md)*
+- [x] Kiểm tra: merge một PR → production cập nhật; `/api/health` trả `db: "ok"`. — *xong 2026-12-02: PR #11 và #12 deploy production, `/api/health` trả db ok*
 - [x] Commit `cd: gated preview and production deploys via Vercel CLI`.
 
 ### Task 6.4: `eval-full.yml` (thủ công, khi Kaggle bật)
@@ -637,7 +637,7 @@ Mục tiêu: trả lời 4 câu hỏi chưa kiểm chứng trước khi viết c
 ### Task 7.3: Câu trả lời dựng sẵn + video demo
 
 - [x] `scripts/build_canned.py`: với Kaggle bật, chạy 6 câu gợi ý cùng 10 câu nổi bật, lưu vào `canned_answers` (câu hỏi đã chuẩn hóa NFC + lowercase + strip dấu câu). — *đã chạy 2026-12-02: 16/16 câu lưu vào canned_answers*
-- [ ] Test (backend): offline và câu hỏi khớp canned → trả answer đã lưu, có nhãn "Câu trả lời đã lưu từ phiên trực tuyến".
+- [x] Test (backend): offline và câu hỏi khớp canned → trả answer đã lưu, có nhãn "Câu trả lời đã lưu từ phiên trực tuyến".
 - [ ] `[USER]` Quay video 60–90 s: câu hỏi lương tối thiểu 2026 so với 2027, câu nhiều bước BHTN, câu bị từ chối, trang Văn bản. Xuất GIF ngắn cho README.
 - [ ] Commit `feat: canned answers for offline demo`.
 
