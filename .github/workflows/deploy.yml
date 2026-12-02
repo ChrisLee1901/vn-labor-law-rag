@@ -2,7 +2,7 @@ name: deploy
 
 # Reusable: ci.yml gọi sau khi `ci-ok` xanh (job `deploy-preview` trên PR cùng repo, job `deploy-prod` khi push vào main).
 # Không có trigger riêng để không deploy trước khi CI xong. Secrets truyền bằng `secrets: inherit` ở bên gọi.
-# CHƯA XÁC MINH (spike Task 0.4): `vercel build/deploy --prebuilt` với Vercel Services. Phương án dự phòng: docs/deploy.md.
+# Đã xác minh (spike Task 0.4, docs/spikes.md#vercel): `vercel build` + `vercel deploy --prebuilt` chạy được với Vercel Services. Phương án dự phòng: docs/deploy.md.
 # Token chỉ đặt ở env của đúng step cần (không đặt cấp job/workflow) để action bên thứ ba không đọc được.
 on:
   workflow_call:

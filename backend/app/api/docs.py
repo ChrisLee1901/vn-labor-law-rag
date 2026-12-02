@@ -5,7 +5,7 @@ from datetime import date
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from app.api.deps import db_conn
+from app.api.deps import db_conn, today_vn
 from app.db import active_index_version
 
 router = APIRouter()
@@ -20,6 +20,19 @@ def _iso(d: date | None) -> str | None:
     return d.isoformat() if d else None
 
 
+def derive_status(
+    effective_from: date | None, effective_to: date | None, stored: str, today: date
+) -> str:
+    """Hiệu lực theo ngày (cột `status` là giá trị tĩnh lúc nạp, sẽ lỗi thời khi qua `effective_to`). Thiếu ngày bắt đầu: giữ giá trị lưu."""
+    if effective_from is None:
+        return stored
+    if today < effective_from:
+        return "chua_hieu_luc"
+    if effective_to is not None and today >= effective_to:
+        return "het_hieu_luc"
+    return "con_hieu_luc"
+
+
 @router.get("/api/docs")
 async def list_docs(request: Request):
     async with db_conn(request) as conn:
@@ -32,6 +45,7 @@ async def list_docs(request: Request):
             {**PARAMS, "iv": iv},
         )
         rows = await cur.fetchall()
+    today = today_vn()
     out = [
         {
             "code": c,
@@ -40,7 +54,7 @@ async def list_docs(request: Request):
             "doc_type": dt,
             "effective_from": _iso(ef),
             "effective_to": _iso(et),
-            "status": st,
+            "status": derive_status(ef, et, st, today),
             "articles": cnt,
         }
         for c, n, t, dt, ef, et, st, cnt in rows
@@ -74,7 +88,7 @@ async def get_doc(code: str, request: Request):
         "doc_type": d[3],
         "effective_from": _iso(d[4]),
         "effective_to": _iso(d[5]),
-        "status": d[6],
+        "status": derive_status(d[4], d[5], d[6], today_vn()),
         "issuer": d[7],
         "issued_on": _iso(d[8]),
         "replaced_by": d[9],

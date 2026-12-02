@@ -335,3 +335,29 @@ def test_app_starts_without_database_url(env):
     with TestClient(create_app()) as c:
         assert c.app.state.pool is None
         assert c.get("/api/health").json()["db"] == "down"
+
+
+def test_derive_status_follows_dates_not_stored_value():
+    from datetime import date
+
+    from app.api.docs import derive_status
+
+    d = date
+    # ND293: hiệu lực 2026-01-01, hết 2027-01-01; giá trị lưu là con_hieu_luc.
+    assert (
+        derive_status(d(2026, 1, 1), d(2027, 1, 1), "con_hieu_luc", d(2026, 12, 31))
+        == "con_hieu_luc"
+    )
+    assert (
+        derive_status(d(2026, 1, 1), d(2027, 1, 1), "con_hieu_luc", d(2027, 1, 1))
+        == "het_hieu_luc"
+    )
+    assert (
+        derive_status(d(2027, 1, 1), None, "chua_hieu_luc", d(2026, 12, 2))
+        == "chua_hieu_luc"
+    )
+    assert (
+        derive_status(d(2027, 1, 1), None, "chua_hieu_luc", d(2027, 1, 1))
+        == "con_hieu_luc"
+    )
+    assert derive_status(None, None, "con_hieu_luc", d(2030, 1, 1)) == "con_hieu_luc"
