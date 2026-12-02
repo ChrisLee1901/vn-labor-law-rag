@@ -273,12 +273,16 @@ def run(
     embed: Embed,
     count_tokens: Callable[[str], int],
     force: bool = False,
+    breadcrumb: bool = True,
 ) -> dict:
     _check_active(
         conn, version, force
     )  # fail fast, before the expensive embedding; re-checked under lock below
     parsed, refs, stats = _build(docs, texts, count_tokens)
     chunks = [c for p in parsed for c in p.chunks]
+    if not breadcrumb:  # ablation: embed và FTS chỉ trên nội dung, không có tiền tố [văn bản] Điều | Khoản
+        for c in chunks:
+            c.embed_text = c.content
     vecs = embed_all([c.embed_text for c in chunks], embed)
     with conn.transaction(), conn.cursor() as cur:
         _check_active(
@@ -403,6 +407,11 @@ def main() -> int:
     ap.add_argument("--index-version", type=int, required=True)
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument(
+        "--no-breadcrumb",
+        action="store_true",
+        help="ablation: bỏ breadcrumb khỏi embed_text",
+    )
+    ap.add_argument(
         "--force", action="store_true", help="cho phép ghi đè version đang active"
     )
     a = ap.parse_args()
@@ -417,7 +426,16 @@ def main() -> int:
         ) as conn:
             embed = GatewayEmbed()
             try:
-                run(conn, docs, texts, a.index_version, embed, count, a.force)
+                run(
+                    conn,
+                    docs,
+                    texts,
+                    a.index_version,
+                    embed,
+                    count,
+                    a.force,
+                    breadcrumb=not a.no_breadcrumb,
+                )
             finally:
                 embed.close()
     except ActiveVersionError as e:

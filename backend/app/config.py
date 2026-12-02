@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     LLM_BASE_URL: str | None = None
     LLM_API_KEY: str = ""
     CRON_SECRET: str | None = None
+    EXPAND_MAX_EXTRA: int = 4  # số đoạn tối đa mở rộng theo tham chiếu 1 bước; 0 = tắt (dùng khi đo ablation)
     LANGFUSE_PUBLIC_KEY: str | None = None
     LANGFUSE_SECRET_KEY: str | None = None
     LANGFUSE_HOST: str | None = None

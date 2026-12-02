@@ -224,7 +224,7 @@ async def build_plan(
                 conn,  # type: ignore[arg-type]
                 iv,
                 as_of,
-                max_extra=4 if online else 0,
+                max_extra=get_settings().EXPAND_MAX_EXTRA if online else 0,
             )
     if not docs:
         return Plan("refused", llm, text=REFUSAL_TEXT, meta={**meta, "mode": "refused"})
