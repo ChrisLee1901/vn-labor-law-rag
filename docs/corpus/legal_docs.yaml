@@ -16,7 +16,7 @@ docs:
     source_url: https://congbao.chinhphu.vn/van-ban/van-ban-hop-nhat-so-18-vbhn-vpqh-468971.htm
     page: https://congbao.chinhphu.vn/van-ban/van-ban-hop-nhat-so-18-vbhn-vpqh-468971.htm
 
-  # Đã xác minh trên vbpl.vn (2026-12-02): trạng thái "Hết hiệu lực một phần" (cập nhật 08/05/2026). Lịch sử: sửa đổi, bổ sung bởi NĐ 35/2022/NĐ-CP (quản lý khu công nghiệp và khu kinh tế, từ 15/07/2022) và NĐ 10/2024/NĐ-CP (khu công nghệ cao, từ 25/03/2024). Cả hai là văn bản chuyên về khu công nghiệp/khu công nghệ cao. Giữ `status: con_hieu_luc` (bộ giá trị chỉ có con/chua/het; phần lớn nội dung vẫn có hiệu lực). TODO(USER): mở hai văn bản sửa đổi trên vbpl.vn để biết chính xác Điều nào của NĐ 145 bị sửa, và xem có trùng Điều mà kho và golden dùng (ví dụ Điều 70) hay không.
+  # Đã xác minh trên vbpl.vn (2026-12-02): trạng thái "Hết hiệu lực một phần" (cập nhật 08/05/2026). Bị sửa bởi NĐ 35/2022/NĐ-CP Điều 73 (sửa Điều 4 khoản 2, Điều 31 khoản 2; từ 15/07/2022) và NĐ 10/2024/NĐ-CP Điều 49 (bổ sung Điều 4 khoản 4, Điều 31 khoản 5, Điều 62 khoản 4; từ 25/03/2024): chỉ về báo cáo sử dụng lao động và thông báo làm thêm giờ ở khu công nghiệp, khu kinh tế, khu công nghệ cao. Không ảnh hưởng Điều 70 (kỷ luật) và không câu golden nào dùng Điều 4, 31, 62. Kho chưa nạp hai nghị định sửa đổi này, nên các khoản được sửa/bổ sung đó chưa có trong kho; giữ `status: con_hieu_luc` (bộ giá trị chỉ có con/chua/het).
   - code: ND145-2020
     number: 145/2020/NĐ-CP
     short_title: Điều kiện lao động và quan hệ lao động
