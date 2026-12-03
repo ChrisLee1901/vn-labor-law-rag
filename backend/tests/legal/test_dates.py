@@ -73,3 +73,25 @@ def test_document_citation_date_is_not_as_of():
     assert extract_as_of("Nghị định 145/2020/NĐ-CP, từ 1/1/2027 lương?", T) == date(
         2027, 1, 1
     )
+
+
+def test_extract_as_ofs_multiple_years_in_order():
+    from app.legal.dates import extract_as_ofs
+
+    assert extract_as_ofs("vùng II năm 2026 và năm 2027 chênh nhau bao nhiêu", T) == [
+        date(2026, 12, 31),
+        date(2027, 1, 1),
+    ]
+    assert extract_as_ofs("năm 2027 so với năm 2027", T) == [
+        date(2027, 1, 1)
+    ]  # trùng thì gộp
+    assert extract_as_ofs("lương tối thiểu vùng I", T) == [T]
+
+
+def test_extract_as_ofs_uses_most_specific_tier_only():
+    from app.legal.dates import extract_as_ofs
+
+    # tháng/năm cụ thể thắng năm trần: giữ hành vi cũ của q004
+    assert extract_as_ofs(
+        "Tháng 2/2027 thì nghị định lương tối thiểu năm 2026 còn áp dụng không", T
+    ) == [date(2027, 2, 1)]

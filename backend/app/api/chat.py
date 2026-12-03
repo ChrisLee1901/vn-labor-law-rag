@@ -19,7 +19,7 @@ from app import ratelimit, stream
 from app.api.deps import PooledReader, llm_online, read_json, refusal_tau, today_vn
 from app.config import CHAT_BUDGET_S, CONDENSE_TIMEOUT_S, Settings, get_settings
 from app.db import active_index_version
-from app.legal.dates import extract_as_of
+from app.legal.dates import extract_as_of, extract_as_ofs
 from app.legal.ids import is_appendix_id
 from app.legal.normalize import nfc, question_key
 from app.llm.guard import INJECTION_TEXT, strip_injection
@@ -27,7 +27,7 @@ from app.llm.citations import REFUSAL_TEXT, check_citations, should_refuse
 from app.llm.gateway import Gateway
 from app.llm.prompt import PROMPT_VERSION, build_messages, condense_messages
 from app.retrieval.expand import SourceDoc, expand
-from app.retrieval.search import MAX_QUERY_CHARS, retrieve
+from app.retrieval.search import MAX_QUERY_CHARS, TOP_PARENTS, Candidate, retrieve
 from app.tracing import Trace, run_bounded
 
 log = logging.getLogger(__name__)
@@ -153,6 +153,19 @@ async def _canned(conn: AsyncConnection, question: str, llm: str) -> Plan | None
     return Plan("offline", llm, sources, f"{CANNED_LABEL}\n\n{row[0]}")
 
 
+MAX_AS_OFS = 3
+
+
+def _interleave(lists: list[list[Candidate]]) -> list[Candidate]:
+    """Xen kẽ các danh sách (mỗi mốc một danh sách đã xếp hạng), bỏ trùng Điều cha, tối đa TOP_PARENTS."""
+    out: dict[str, Candidate] = {}
+    for rank in zip(*(lst + [None] * (TOP_PARENTS - len(lst)) for lst in lists)):
+        for c in rank:
+            if c is not None:
+                out.setdefault(c.parent_id, c)
+    return list(out.values())[:TOP_PARENTS]
+
+
 async def build_plan(
     request: Request,
     gw: Gateway,
@@ -164,7 +177,12 @@ async def build_plan(
     online = await llm_online(gw)
     llm = "online" if online else "offline"
     today = today_vn()
-    as_of = as_of_req or extract_as_of(question[:MAX_QUERY_CHARS], today)
+    as_ofs = (
+        [as_of_req] if as_of_req else extract_as_ofs(question[:MAX_QUERY_CHARS], today)
+    )
+    as_of = as_ofs[0]
+    # shortcut: tối đa 3 mốc và truy hồi tuần tự, nên chậm thêm một vòng embed + rerank mỗi mốc; nâng cấp khi có câu hỏi so sánh > 3 mốc.
+    extra_as_ofs = as_ofs[1:MAX_AS_OFS] if as_of_req is None and as_of != today else []
     search_q = question
     if online and any(m["role"] == "user" for m in history):  # từ lượt hỏi thứ 2
         with trace.span("condense"):
@@ -216,6 +234,22 @@ async def build_plan(
         trace=trace,
         pin_text=question[:MAX_QUERY_CHARS],
     )
+    if extra_as_ofs:  # câu hỏi nêu nhiều mốc ("năm 2026 và năm 2027"): mỗi mốc phải thấy văn bản hiệu lực của nó
+        per_date = [cands]
+        for d in extra_as_ofs:
+            per_date.append(
+                await retrieve(
+                    search_q[:MAX_QUERY_CHARS],
+                    d,
+                    gw,
+                    conn,  # type: ignore[arg-type]
+                    iv,
+                    online,
+                    trace=trace,
+                    pin_text=question[:MAX_QUERY_CHARS],
+                )
+            )
+        cands = _interleave(per_date)
     docs: list[SourceDoc] = []
     if cands and not should_refuse(cands, tau):
         with trace.span("expand"):
