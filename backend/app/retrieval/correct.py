@@ -32,14 +32,17 @@ async def correct(
             )
             text = dict(await cur.fetchall())
             ids = [i for i in nb if i in text]
-            async with asyncio.timeout(RERANK_TIMEOUT_S):
-                ranked = await gw.rerank(
-                    missing_q, [text[i][:MAX_RERANK_CHARS] for i in ids], len(ids)
-                )
-            top = sorted((r for r in ranked if r[1] > 0), key=lambda r: -r[1])
-            cands = [Candidate(ids[i], ids[i], 0.0, s) for i, s in top[:MAX_CORRECT]]
-            if cands:
-                return cands, "follow_refs"
+            if ids:
+                async with asyncio.timeout(RERANK_TIMEOUT_S):
+                    ranked = await gw.rerank(
+                        missing_q, [text[i][:MAX_RERANK_CHARS] for i in ids], len(ids)
+                    )
+                top = sorted((r for r in ranked if r[1] > 0), key=lambda r: -r[1])
+                cands = [
+                    Candidate(ids[i], ids[i], 0.0, s) for i, s in top[:MAX_CORRECT]
+                ]
+                if cands:
+                    return cands, "follow_refs"
         found = await retrieve(
             query or missing_q, as_of, gw, conn, index_version, online=True, trace=trace
         )
