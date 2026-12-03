@@ -29,6 +29,7 @@ def get_settings() -> Settings:
 CHAT_MAX_TOKENS = 1024  # max_tokens gửi cho LLM, chặn đầu ra lặp vô hạn
 CHAT_BUDGET_S = 100.0  # tổng thời gian một request chat
 CONDENSE_TIMEOUT_S = 8.0
+PLAN_TIMEOUT_S = 10.0
 EMBED_TIMEOUT_S = 8.0
 RERANK_TIMEOUT_S = 8.0
 LANGFUSE_FLUSH_TIMEOUT_S = (
