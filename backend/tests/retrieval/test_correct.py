@@ -123,7 +123,7 @@ async def test_rerank_gets_missing_q_truncated_texts_and_index_version(monkeypat
     await correct("mq", "q", [], gw, conn, 7, D)
     q, texts = gw.calls[0]
     assert q == "mq" and [len(t) for t in texts] == [MAX_RERANK_CHARS]
-    assert conn.params[0] == 7
+    assert conn.params and conn.params[0] == 7
 
 
 async def test_rerank_timeout_is_real(monkeypatch):
