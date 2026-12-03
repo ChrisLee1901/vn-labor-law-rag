@@ -27,7 +27,8 @@ from app.llm.citations import REFUSAL_TEXT, check_citations, should_refuse
 from app.llm.gateway import Gateway
 from app.llm.prompt import PROMPT_VERSION, build_messages, condense_messages
 from app.retrieval.expand import SourceDoc, expand
-from app.retrieval.search import MAX_QUERY_CHARS, TOP_PARENTS, Candidate, retrieve
+from app.retrieval.multi import merge_slots
+from app.retrieval.search import MAX_QUERY_CHARS, retrieve
 from app.tracing import Trace, run_bounded
 
 log = logging.getLogger(__name__)
@@ -156,16 +157,6 @@ async def _canned(conn: AsyncConnection, question: str, llm: str) -> Plan | None
 MAX_AS_OFS = 3
 
 
-def _interleave(lists: list[list[Candidate]]) -> list[Candidate]:
-    """Xen kẽ các danh sách (mỗi mốc một danh sách đã xếp hạng), bỏ trùng Điều cha, tối đa TOP_PARENTS."""
-    out: dict[str, Candidate] = {}
-    for rank in zip(*(lst + [None] * (TOP_PARENTS - len(lst)) for lst in lists)):
-        for c in rank:
-            if c is not None:
-                out.setdefault(c.parent_id, c)
-    return list(out.values())[:TOP_PARENTS]
-
-
 async def build_plan(
     request: Request,
     gw: Gateway,
@@ -249,7 +240,7 @@ async def build_plan(
                     pin_text=question[:MAX_QUERY_CHARS],
                 )
             )
-        cands = _interleave(per_date)
+        cands = merge_slots(per_date)
     docs: list[SourceDoc] = []
     if cands and not should_refuse(cands, tau):
         with trace.span("expand"):
