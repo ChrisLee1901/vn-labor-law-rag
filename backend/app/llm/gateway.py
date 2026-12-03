@@ -126,7 +126,12 @@ class Gateway:
         """Yield text deltas. LLMOffline nếu không kết nối/HTTP lỗi trước byte đầu; LLMStreamError nếu stream đứt,
         có `error` trong luồng, hoặc kết thúc mà không có `[DONE]` (câu trả lời cụt)."""
         url = self._url("/v1/chat/completions")
-        body = {"messages": messages, "stream": True, "max_tokens": CHAT_MAX_TOKENS}
+        body = {
+            "messages": messages,
+            "stream": True,
+            "temperature": 0,
+            "max_tokens": CHAT_MAX_TOKENS,
+        }
         try:
             async with self._http().stream(
                 "POST", url, json=body, headers=self._headers
