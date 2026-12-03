@@ -12,6 +12,16 @@ _ALLOWED = re.compile(r"https://[a-z0-9-]+\.ngrok-free\.(app|dev)")
 _TIMEOUT = httpx.Timeout(60.0, connect=3.0)
 
 
+def _json_constraint(schema: dict) -> dict:
+    # Key body chọn ở docs/spikes.md (V1); đổi server thì chỉ sửa hàm này.
+    return {
+        "response_format": {
+            "type": "json_schema",
+            "json_schema": {"name": "plan", "schema": schema},
+        }
+    }
+
+
 class LLMOffline(Exception):
     """Gateway không dùng được (URL không hợp lệ, mạng lỗi, 4xx/5xx)."""
 
@@ -114,6 +124,31 @@ class Gateway:
             return str(res["choices"][0]["message"]["content"]).strip()
         except (KeyError, IndexError, TypeError) as e:
             raise LLMOffline(f"malformed chat response: {e!r}") from e
+
+    async def chat_json(
+        self, messages: list[dict], schema: dict, max_tokens: int = 256
+    ) -> dict:
+        """Chat không stream, đầu ra ràng buộc theo schema. LLMOffline nếu lỗi hạ tầng hoặc đầu ra không hợp lệ."""
+        res = await self._post(
+            "/v1/chat/completions",
+            {
+                "messages": messages,
+                "stream": False,
+                "max_tokens": max_tokens,
+                "temperature": 0,
+                **_json_constraint(schema),
+            },
+        )
+        try:
+            out = json.loads(res["choices"][0]["message"]["content"])
+        except (KeyError, IndexError, TypeError, ValueError) as e:
+            raise LLMOffline(f"malformed json response: {e!r}") from e
+        # shortcut: chỉ kiểm key bắt buộc, không validate kiểu; nâng cấp khi planner/grader cần.
+        if not isinstance(out, dict) or any(
+            k not in out for k in schema.get("required", [])
+        ):
+            raise LLMOffline("json output does not match schema")
+        return out
 
     async def health(self) -> bool:
         try:

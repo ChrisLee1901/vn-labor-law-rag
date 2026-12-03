@@ -241,3 +241,36 @@ async def test_chat_stream_sends_temperature_zero():
     out = [d async for d in gw().chat_stream([{"role": "user", "content": "q"}])]
     assert out == ["x"]
     assert json.loads(route.calls[0].request.content)["temperature"] == 0
+
+
+SCHEMA = {"type": "object", "required": ["a"], "properties": {"a": {"type": "integer"}}}
+
+
+def _reply(content):
+    return {"choices": [{"message": {"content": content}}]}
+
+
+@respx.mock
+async def test_chat_json_returns_dict_and_sends_constraint():
+    route = respx.post(f"{URL}/v1/chat/completions").respond(
+        200, json=_reply('{"a": 1}')
+    )
+    assert await gw().chat_json([{"role": "user", "content": "q"}], SCHEMA) == {"a": 1}
+    body = json.loads(route.calls[0].request.content)
+    assert body["stream"] is False and body["temperature"] == 0
+    assert "properties" in json.dumps(body)  # schema có trong body
+
+
+@respx.mock
+@pytest.mark.parametrize("content", ["không phải json", "[1, 2]", '{"b": 1}'])
+async def test_chat_json_rejects_bad_output(content):
+    respx.post(f"{URL}/v1/chat/completions").respond(200, json=_reply(content))
+    with pytest.raises(LLMOffline):
+        await gw().chat_json([{"role": "user", "content": "q"}], SCHEMA)
+
+
+@respx.mock
+async def test_chat_json_503_is_offline():
+    respx.post(f"{URL}/v1/chat/completions").respond(503)
+    with pytest.raises(LLMOffline):
+        await gw().chat_json([{"role": "user", "content": "q"}], SCHEMA)

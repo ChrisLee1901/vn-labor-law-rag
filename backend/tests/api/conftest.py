@@ -31,6 +31,7 @@ def env(monkeypatch, tmp_path, db_url):
     monkeypatch.setenv("LLM_BASE_URL", GW)
     monkeypatch.setenv("LLM_API_KEY", "k")
     monkeypatch.setenv("CRON_SECRET", "s3cret")
+    monkeypatch.setenv("PLANNER_ENABLED", "0")
     return monkeypatch
 
 
