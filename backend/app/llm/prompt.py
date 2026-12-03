@@ -7,7 +7,7 @@ from app.legal.ids import is_appendix_id
 from app.llm.citations import REFUSAL_TEXT, strip_citations  # noqa: F401  (REFUSAL_TEXT tái xuất cho API)
 from app.retrieval.expand import SourceDoc
 
-PROMPT_VERSION = "answer_v2"
+PROMPT_VERSION = "answer_v3"
 MAX_HISTORY = 6
 MAX_HISTORY_CHARS = 1200
 _DIR = Path(__file__).parent / "prompts"
@@ -56,13 +56,20 @@ def build_messages(
     history: list[dict],
     as_of: date,
     max_context_chars: int = 15000,
+    sub_questions: list[str] | None = None,
 ) -> list[dict]:
     """Ngân sách ký tự (~2.5-3 ký tự/token) cho system + lịch sử + nguồn + câu hỏi.
 
     S1 luôn được giữ (tối thiểu _MIN_S1 ký tự nội dung) nên tổng có thể vượt ngân sách một chút."""
     question = _safe(question)
     history = _history(history)
-    used = len(_SYSTEM) + len(question) + sum(len(m["content"]) for m in history)
+    # shortcut: chỉ đánh số các ý, không cắt độ dài từng ý; nâng cấp nếu planner sinh ý quá dài
+    subs = ""
+    if sub_questions and len(sub_questions) >= 2:
+        items = "\n".join(f"{i}. {_safe(q)}" for i, q in enumerate(sub_questions, 1))
+        subs = f"Các ý cần trả lời:\n{items}\n\n"
+    used = len(_SYSTEM) + len(question) + len(subs)
+    used += sum(len(m["content"]) for m in history)
     blocks: list[str] = []
     for s in sources:
         block = format_source(s)
@@ -78,7 +85,7 @@ def build_messages(
         f"Ngày áp dụng: {_d(as_of)}\n\n<nguon>\n"
         + "\n\n".join(blocks)
         + "\n</nguon>\n\n"
-        f"Câu hỏi: {question}"
+        f"{subs}Câu hỏi: {question}"
     )
     return [
         {"role": "system", "content": _SYSTEM},
