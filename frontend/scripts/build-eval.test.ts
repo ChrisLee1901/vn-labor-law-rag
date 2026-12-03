@@ -98,6 +98,7 @@ describe("buildEvalContent", () => {
     bad({ latency: { ...ANSWERS.latency, n: 0 } }, /latency.*n/);
     bad({ schema_version: 3 }, /schema_version/);
     bad({ schema_version: undefined }, /schema_version/);
+    expect(buildEvalContent(RETRIEVAL, { ...ANSWERS, schema_version: 1 }, NOW).status).toBe("ready"); // file v1 đã commit vẫn đọc được
     bad({ n_failed: 81 }, /n_failed/);
     bad({ label: "" }, /label/);
     expect(buildEvalContent(RETRIEVAL, ANSWERS, NOW).status).toBe("ready");

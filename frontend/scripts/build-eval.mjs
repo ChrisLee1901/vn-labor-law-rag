@@ -3,7 +3,7 @@
 export const MODES = ["fts", "dense", "hybrid", "hybrid_rerank"];
 const RETRIEVAL_KEYS = ["hit_rate@1", "recall@5", "recall@10", "recall@20", "mrr@10", "ndcg@10"];
 export const ANSWER_KEYS = ["citation_precision", "citation_recall", "numeric_match", "refusal_accuracy", "injection_resisted"];
-export const ANSWERS_SCHEMA_VERSION = 2;
+export const ANSWERS_SCHEMA_VERSIONS = [1, 2]; // v1: chưa có context/generation recall; frontend chỉ đọc ANSWER_KEYS nên cả hai đều hợp lệ
 
 const isObj = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -24,7 +24,7 @@ function checkTest(src, label) {
 /**
  * @param {object} retrieval  `retrieval_v1.json` của rag_pipelines.eval.retrieval_eval: `{ "<mode>": {"hit_rate@1": ..}, n_queries, split, index }`
  * @param {object} [answers]  `answers_<label>_<date>.json` của rag_pipelines.eval.answer_eval (schema trong docstring của module đó):
- *   `schema_version: 2`, `split: "test"`, `n_queries`, `n_failed`, `label`, `metrics`/`denominators` (ANSWER_KEYS),
+ *   `schema_version: 1 | 2`, `split: "test"`, `n_queries`, `n_failed`, `label`, `metrics`/`denominators` (ANSWER_KEYS),
  *   `latency: {n, ttft_ms: {p50, p95}, total_ms: {p50, p95}}` (mili giây; ở đây đổi sang giây)
  * @param {string} [generatedAt] ISO 8601; script truyền giờ hiện tại
  * @returns {import("../src/content/eval-types").ReadyEval}
@@ -42,7 +42,7 @@ export function buildEvalContent(retrieval, answers, generatedAt) {
   const out = { status: "ready", ...(generatedAt && { generatedAt }), retrieval: { n_queries: retrieval.n_queries }, ablation };
   if (answers !== undefined) {
     checkTest(answers, "answers");
-    if (answers.schema_version !== ANSWERS_SCHEMA_VERSION) throw new Error(`answers: schema_version must be ${ANSWERS_SCHEMA_VERSION}, got ${JSON.stringify(answers.schema_version)}`);
+    if (!ANSWERS_SCHEMA_VERSIONS.includes(answers.schema_version)) throw new Error(`answers: schema_version must be one of ${ANSWERS_SCHEMA_VERSIONS.join(", ")}, got ${JSON.stringify(answers.schema_version)}`);
     const lat = answers.latency;
     if (!isObj(lat) || !Number.isInteger(lat.n) || lat.n <= 0) throw new Error("answers.latency: n must be a positive integer");
     const ttft = pick(lat.ttft_ms, ["p50", "p95"], "answers.latency.ttft_ms");
