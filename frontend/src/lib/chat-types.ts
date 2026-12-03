@@ -1,10 +1,10 @@
 import type { UIMessage } from "ai";
-import type { CitationWarningData, StatusData, TraceData } from "./api-types";
+import type { CitationWarningData, StatusData, StepItem, StepsData, TraceData } from "./api-types";
 
 /** UIMessage với các data part tùy biến của backend (docs/api-contract.md). */
 export type ChatMessage = UIMessage<
   unknown,
-  { status: StatusData; trace: TraceData; "citation-warning": CitationWarningData }
+  { status: StatusData; trace: TraceData; "citation-warning": CitationWarningData; steps: StepsData }
 >;
 
 export interface SourceItem {
@@ -19,6 +19,7 @@ export interface MessageInfo {
   status?: StatusData;
   traceId?: string;
   warning?: CitationWarningData;
+  steps?: StepItem[];
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
@@ -39,6 +40,8 @@ export function messageInfo(m: ChatMessage): MessageInfo {
     else if (p.type === "data-trace" && data && typeof data.trace_id === "string") info.traceId = data.trace_id;
     else if (p.type === "data-citation-warning" && data)
       info.warning = { invalid: strings(data.invalid), mismatch: strings(data.mismatch) };
+    else if (p.type === "data-steps" && data && Array.isArray(data.steps))
+      info.steps = data.steps.filter((x): x is StepItem => isObj(x) && typeof x.step === "string" && typeof x.detail === "string");
   }
   return info;
 }

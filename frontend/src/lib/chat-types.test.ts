@@ -29,4 +29,11 @@ describe("messageInfo", () => {
   it("returns an empty info when parts is not an array", () => {
     expect(messageInfo({ id: "m", role: "user", parts: undefined } as unknown as ChatMessage)).toEqual({ text: "", sources: [] });
   });
+
+  it("keeps valid data-steps and ignores corrupt ones without throwing", () => {
+    const ok = { step: "plan", detail: "Tách thành 2 ý" };
+    expect(messageInfo(msg([{ type: "data-steps", data: { steps: [ok, { step: 1 }, { step: "x", detail: 2 }] } }])).steps).toEqual([ok]);
+    expect(messageInfo(msg([{ type: "data-steps", data: { steps: [{ step: 1 }] } }])).steps ?? []).toEqual([]);
+    expect(messageInfo(msg([{ type: "data-steps", data: { steps: "x" } }])).steps).toBeUndefined();
+  });
 });
