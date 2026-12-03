@@ -8,10 +8,12 @@ Một trace, id = `trace_id` mà client nhận ở part `data-trace` (cũng là 
 
 | Span | Chạy khi | Vắng mặt hợp lệ khi |
 |---|---|---|
-| `condense` | lượt hỏi thứ 2 trở đi, LLM online | lượt đầu; LLM offline |
+| `plan` | LLM online và `PLANNER_ENABLED` bật | offline; planner tắt |
+| `condense` | lượt hỏi thứ 2 trở đi, LLM online, chỉ khi planner tắt hoặc planner lỗi (đường dự phòng) | lượt đầu; offline; planner đã trả kế hoạch |
 | `embed` | LLM online | LLM offline (kể cả câu trả lời dựng sẵn) |
 | `hybrid_search` | luôn, trừ câu trả lời dựng sẵn (`canned`) | chế độ `canned` |
 | `rerank` | online và hybrid có kết quả | offline; embed lỗi/hết giờ; không có kết quả |
+| `grade`, `correct` | planner chạy và có nhiều ý cần kiểm (`grade`); `correct` chỉ khi grader báo thiếu căn cứ và còn lượt (`CORRECT_MAX_ROUNDS`) | planner tắt; offline; grader lỗi/hết ngân sách; mọi ý đã đủ căn cứ |
 | `expand` | có ứng viên vượt ngưỡng từ chối τ | từ chối trước đó; `canned` |
 | `llm` | `mode = rag` (stream từ gateway) | offline, `refused`, `canned` |
 
@@ -23,13 +25,15 @@ Metadata nằm trên span gốc `chat` (ghi lúc kết thúc; mọi giá trị l
 |---|---|
 | `index_version` | `app_config.active_index_version` lúc trả lời |
 | `mode` | `rag`, `offline`, `refused` (câu trả lời dựng sẵn là `offline` kèm `canned=True`) |
-| `prompt_version` | `answer_v2`, lấy từ hằng `PROMPT_VERSION` của bộ nạp prompt (không ghi cứng lần thứ hai) |
+| `prompt_version` | `answer_v3`, lấy từ hằng `PROMPT_VERSION` của bộ nạp prompt (không ghi cứng lần thứ hai) |
 | `as_of` | ngày tra cứu hiệu lực |
+| `sub_questions` | các ý planner tách ra, đã che PII; chỉ có khi planner chạy |
+| `rounds` / `correct_action` | số vòng correct đã chạy / hành động (`search`, `follow_refs` hoặc `None`); chỉ có khi planner chạy |
 | `error` / `disconnected` | chỉ khi có lỗi (`timeout` hoặc tên exception) / client ngắt kết nối |
 
 Lệch so với brief ("metadata mức trace"): SDK Langfuse hiện cài (5.2.0) không còn `update_trace`; metadata mức trace chỉ có qua `propagate_attributes`, mà `index_version` và `mode` chỉ biết sau khi truy hồi. Nên metadata nằm ở observation gốc `chat` (khóa OTel `langfuse.observation.metadata.*`). Chưa kiểm trên UI thật xem nó có hiện ở khung metadata của trace không.
 
-PII: chỉ `input`/`output` của `chat` và `comment` của score mang văn bản, đều qua `app.pii.redact_pii` (email; số điện thoại và CMND/CCCD, kể cả khi viết `0912 345 678`, `091-234-5678`, `+84 912 345 678`, `001 203 004 567`). `redact_pii` chỉ dùng ở `app.tracing`: không đổi nội dung hiển thị cho người dùng, và bảng `feedback` vẫn lưu comment gốc. Dấu chấm không dùng để tách số CMND/CCCD (là dấu ngăn nghìn của tiền), và dạng tách nhóm không khớp khi đứng ngay sau `<số><dấu cách>`, nên không che nhầm 5.310.000, 12.000.000.000, 310 000 000 đồng, ngày hay số hiệu văn bản; đổi lại số điện thoại đứng ngay sau một con số + dấu cách (`2020 0912 345 678`) không được che. Span con không mang văn bản. Lịch sử hội thoại, văn bản câu hỏi đã gộp (condense) và nội dung điều luật không được gửi. Test dò toàn bộ byte Langfuse nhận được.
+PII: chỉ `input`/`output` của `chat` và `comment` của score mang văn bản, đều qua `app.pii.redact_pii` (email; số điện thoại và CMND/CCCD, kể cả khi viết `0912 345 678`, `091-234-5678`, `+84 912 345 678`, `001 203 004 567`). `redact_pii` chỉ dùng ở `app.tracing`: không đổi nội dung hiển thị cho người dùng, và bảng `feedback` vẫn lưu comment gốc. Dấu chấm không dùng để tách số CMND/CCCD (là dấu ngăn nghìn của tiền), và dạng tách nhóm không khớp khi đứng ngay sau `<số><dấu cách>`, nên không che nhầm 5.310.000, 12.000.000.000, 310 000 000 đồng, ngày hay số hiệu văn bản; đổi lại số điện thoại đứng ngay sau một con số + dấu cách (`2020 0912 345 678`) không được che. Span con không mang văn bản. Metadata `sub_questions` (văn bản do planner sinh từ câu hỏi) cũng qua `redact_pii` trước khi gửi. Lịch sử hội thoại, văn bản câu hỏi đã gộp (condense) và nội dung điều luật không được gửi. Test dò toàn bộ byte Langfuse nhận được.
 
 ## Feedback thành score
 
@@ -70,7 +74,7 @@ Script chỉ dùng stdlib. Gọi `GET {host}/api/public/v2/observations` (Basic 
 ## Kiểm thật lần đầu có LLM online (chưa làm)
 
 - [ ] Đặt `LANGFUSE_*` trên Vercel (hoặc `.env` local), bật Kaggle, hỏi một câu từ lượt thứ 2 của hội thoại (để có `condense`).
-- [ ] Mở Langfuse, tìm trace theo `trace_id` ở part `data-trace`: thấy đủ 6 span `condense`, `embed`, `hybrid_search`, `rerank`, `expand`, `llm` có thời lượng hợp lý, span gốc `chat` có metadata `index_version`, `mode=rag`, `prompt_version=answer_v1`.
+- [ ] Mở Langfuse, tìm trace theo `trace_id` ở part `data-trace`: thấy đủ các span (lượt 2 với planner tắt: 6 span `condense`, `embed`, `hybrid_search`, `rerank`, `expand`, `llm`; planner bật thì thay `condense` bằng `plan` và có thể thêm `grade`, `correct`) có thời lượng hợp lý, span gốc `chat` có metadata `index_version`, `mode=rag`, `prompt_version=answer_v3`.
 - [ ] Hỏi lượt đầu với notebook tắt: chỉ còn `chat`, `hybrid_search`, `expand` và `mode=offline`.
 - [ ] Bấm 👍/👎 trên UI: trace có score `user-feedback` (1 hoặc -1) và comment đã che số điện thoại.
 - [ ] Gõ số điện thoại vào câu hỏi: không thấy nó ở input/output của trace.

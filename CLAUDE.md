@@ -25,7 +25,7 @@ Project portfolio (CV): RAG pháp luật lao động tiếng Việt end-to-end. 
 - **ID pháp lý:** `<code>:D<điều>[:K<khoản>[:<điểm>]]`, ví dụ `LBHXH-2024:D33:K1`. Chỉ tạo và parse qua `app.legal.ids.make_id/parse_id`.
 - **Hiệu lực:** văn bản có hiệu lực tại `as_of` khi `effective_from <= as_of < effective_to` (`effective_to` null = vô hạn). ND293 hết hiệu lực từ 2027-01-01, ND399 thay thế.
 - **Retrieval mặc định:** RRF `rrf_k=50`, 40 ứng viên, rerank top 6 Điều cha, 1-hop ≤ 4 đoạn, child ≤ 450 token. Đổi số nào phải có kết quả eval đi kèm.
-- **Prompt** nằm trong `backend/app/llm/prompts/answer_v1.md`. Sửa prompt thì tạo `answer_v2.md` và đổi `prompt_version`, không sửa đè.
+- **Prompt** nằm trong `backend/app/llm/prompts/` dưới dạng file có phiên bản (prompt trả lời hiện tại: `answer_v3.md`). Sửa prompt thì tạo file mới và đổi `PROMPT_VERSION`, không sửa đè.
 - Copy UI và thông báo lỗi API bằng **tiếng Việt**. Identifier trong code bằng tiếng Anh.
 - **Python:** 3.12, uv, ruff (format + lint), pyright, pytest + respx (mock HTTP). Không gọi mạng thật trong unit test.
 - **Frontend:** Next.js 16 App Router, TS strict, pnpm, shadcn/ui + AI Elements (bản shadcn), Vitest, Playwright.
