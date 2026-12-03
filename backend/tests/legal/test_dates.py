@@ -1,8 +1,10 @@
 from datetime import date
 
-from app.legal.dates import extract_as_of
+import pytest
 
-T = date(2026, 11, 22)
+from app.legal.dates import extract_as_of, extract_as_ofs
+
+T = date(2026, 12, 3)
 
 
 def test_extract_as_of():
@@ -95,3 +97,33 @@ def test_extract_as_ofs_uses_most_specific_tier_only():
     assert extract_as_ofs(
         "Tháng 2/2027 thì nghị định lương tối thiểu năm 2026 còn áp dụng không", T
     ) == [date(2027, 2, 1)]
+
+
+@pytest.mark.parametrize(
+    "q,want",
+    [
+        ("Năm sau lương tối thiểu vùng là bao nhiêu?", [date(2027, 1, 1)]),
+        ("nam toi luong toi thieu vung bao nhieu", [date(2027, 1, 1)]),
+        ("Sang năm mức đóng BHXH thế nào?", [date(2027, 1, 1)]),
+        ("Đầu năm sau có gì thay đổi?", [date(2027, 1, 1)]),
+        ("Năm ngoái mức trợ cấp là bao nhiêu?", [date(2025, 12, 31)]),
+        ("Năm trước quy định ra sao?", [date(2025, 12, 31)]),
+        ("Năm nay lương vùng I bao nhiêu?", [T]),
+        ("Tháng sau tôi nghỉ thì báo trước mấy ngày?", [date(2027, 1, 1)]),
+        ("Tháng trước tôi bị trừ lương có đúng không?", [date(2026, 11, 30)]),
+        ("Trong 1 năm sau khi nghỉ việc tôi có được hưởng gì?", [T]),
+        ("2 năm trước khi nghỉ hưu có được nâng lương không?", [T]),
+        ("Một năm sau đó công ty mới trả lương", [T]),
+        ("Vài năm trước tôi có đóng BHXH", [T]),
+        ("Năm 2025 và năm sau khác gì nhau?", [date(2025, 12, 31)]),
+        ("Từ 1/1/2027 và tháng sau thì sao?", [date(2027, 1, 1)]),
+    ],
+)
+def test_relative_as_of(q, want):
+    assert extract_as_ofs(q, T) == want
+
+
+def test_relative_month_rollover():
+    assert extract_as_ofs("tháng sau", date(2026, 12, 15)) == [date(2027, 1, 1)]
+    assert extract_as_ofs("tháng trước", date(2027, 3, 10)) == [date(2027, 2, 28)]
+    assert extract_as_ofs("tháng trước", date(2028, 3, 10)) == [date(2028, 2, 29)]
