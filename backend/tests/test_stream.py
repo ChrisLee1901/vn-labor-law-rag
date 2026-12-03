@@ -64,6 +64,10 @@ def test_builder_shapes():
         "type": "data-status",
         "data": {"llm": "offline", "mode": "offline"},
     }
+    assert s.data_steps([{"step": "plan", "detail": "x"}]) == {
+        "type": "data-steps",
+        "data": {"steps": [{"step": "plan", "detail": "x"}]},
+    }
     assert s.data_trace("tr1") == {"type": "data-trace", "data": {"trace_id": "tr1"}}
     assert s.data_citation_warning(["X:D1"], ["Y:D2"]) == {
         "type": "data-citation-warning",

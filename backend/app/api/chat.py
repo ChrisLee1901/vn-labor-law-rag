@@ -455,6 +455,8 @@ async def event_stream(
         try:
             yield stream.sse(stream.start("msg_" + trace.trace_id[:12]))
             yield stream.sse(stream.data_status(plan.llm, plan.mode))  # type: ignore[arg-type]
+            if plan.steps:
+                yield stream.sse(stream.data_steps(plan.steps))
             for sid, url, title in plan.sources:
                 yield stream.sse(stream.source_url(sid, url, title))
             yield stream.sse(stream.text_start(TEXT_ID))

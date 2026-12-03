@@ -76,6 +76,7 @@ def test_single_question_uses_two_queries_and_skips_grader(modular):
         gw.plan_reply = ONE
         parts = parse_sse(ask(modular).text)
     assert status(parts)["mode"] == "rag"
+    assert types(parts)[:3] == ["start", "data-status", "data-steps"]
     assert sorted(gw.embed_inputs) == sorted(
         ["lương tối thiểu vùng I", "mức lương tối thiểu vùng"]
     )
@@ -154,6 +155,8 @@ def test_multi_hop_grades_and_follows_refs(modular, seeded, env):
     ]
     assert plan.steps[2]["detail"] == "Ý 2 chưa có căn cứ"
     assert plan.steps[3]["detail"] == "ND158-2025:D5"
+    steps = next(p for p in parts if types([p]) == ["data-steps"])["data"]["steps"]
+    assert [s["step"] for s in steps] == ["plan", "search", "check", "follow_refs"]
     assert plan.meta["sub_questions"] == TWO["sub_questions"]
 
 
@@ -247,6 +250,7 @@ def test_planner_failure_falls_back_to_condense(modular):
     assert gw.embed_inputs == ["mức lương tối thiểu vùng II"]
     assert "sub_questions" not in modular.plans[0].meta
     assert modular.plans[0].steps == []
+    assert "data-steps" not in types(parts)
 
 
 def test_grader_timeout_still_answers(modular, env):

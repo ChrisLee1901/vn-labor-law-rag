@@ -33,7 +33,7 @@ Mỗi chunk là một dòng `data: <json>` kết thúc bằng dòng trống; str
 ### Thứ tự part
 
 ```
-start → data-status → source-url* → text-start → text-delta* → text-end → (data-citation-warning)? → data-trace → finish → [DONE]
+start → data-status → (data-steps)? → source-url* → text-start → text-delta* → text-end → (data-citation-warning)? → data-trace → finish → [DONE]
 ```
 
 Khi lỗi sau `start`: `error` rồi `[DONE]` (không có `finish`). Lỗi trước khi stream mở dùng mã HTTP và `{detail}` ở mục Lỗi.
@@ -44,6 +44,7 @@ Khi lỗi sau `start`: `error` rồi `[DONE]` (không có `finish`). Lỗi trư�
 |---|---|---|
 | `start` | `{messageId}` | Mở message |
 | `data-status` | `data: {llm: "online"\|"offline", mode: "rag"\|"offline"\|"refused"}` | Luôn là data part đầu tiên |
+| `data-steps` | `data: {steps: {step: "plan"\|"search"\|"check"\|"follow_refs"\|"retry", detail: string}[]}` | Chỉ phát khi planner chạy; UI hiển thị trong khối Cách tìm |
 | `source-url` | `{sourceId, url, title}` | Một part cho mỗi nguồn; `sourceId` = `S1`...`Sn`; `url` = `/van-ban/{doc_code}#D{n}` (phụ lục: `#PL{n}`); `title` đọc được, vd `145/2020/NĐ-CP, Điều 12. Hợp đồng lao động` |
 | `text-start`, `text-delta`, `text-end` | `{id}`, `{id, delta}`, `{id}` | Nội dung trả lời; chú thích `[S1]` trong text trỏ tới `sourceId` |
 | `data-citation-warning` | `data: {invalid: string[], mismatch: string[]}` | Chỉ phát khi có trích dẫn không hợp lệ hoặc lệch nội dung; hiển thị cảnh báo, không chặn câu trả lời |
@@ -87,6 +88,20 @@ data: {"type":"data-trace","data":{"trace_id":"3f2c9a1e"}}
 data: {"type":"finish"}
 
 data: [DONE]
+```
+
+### Ví dụ: có data-steps (planner chạy)
+
+Chỉ phần đầu stream; phần còn lại như ví dụ online.
+
+```
+data: {"type":"start","messageId":"m3"}
+
+data: {"type":"data-status","data":{"llm":"online","mode":"rag"}}
+
+data: {"type":"data-steps","data":{"steps":[{"step":"plan","detail":"Tách thành 2 ý"},{"step":"search","detail":"Tìm theo 2 truy vấn"},{"step":"check","detail":"Ý 2 chưa có căn cứ"},{"step":"follow_refs","detail":"ND158-2025:D5"}]}}
+
+data: {"type":"source-url","sourceId":"S1","url":"/van-ban/ND293-2025#D3","title":"293/2025/NĐ-CP, Điều 3. Mức lương tối thiểu"}
 ```
 
 ### Ví dụ: offline
