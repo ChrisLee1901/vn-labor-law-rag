@@ -305,6 +305,7 @@ async def _ready(gw: Gateway) -> bool:
 
 
 def refresh_cache(golden: list[GoldItem], model: str) -> None:
+    # shortcut: ghi đè cache chỉ với golden đang truyền; chạy cho từng file sẽ xóa dòng của file kia, nâng cấp: gộp theo id
     emb = GatewayEmbed()
     try:
         vecs = embed_all([g.question for g in golden], emb)  # batch 32 + retry
