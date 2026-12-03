@@ -230,3 +230,14 @@ def test_allowlist_rejects_trailing_newline_and_strips_whitespace():
         Gateway(" https://abc-12.ngrok-free.app\n", "k").base_url
         == "https://abc-12.ngrok-free.app"
     )
+
+
+@respx.mock
+async def test_chat_stream_sends_temperature_zero():
+    route = respx.post(f"{URL}/v1/chat/completions").respond(
+        200,
+        content=b'data: {"choices":[{"delta":{"content":"x"}}]}\n\ndata: [DONE]\n\n',
+    )
+    out = [d async for d in gw().chat_stream([{"role": "user", "content": "q"}])]
+    assert out == ["x"]
+    assert json.loads(route.calls[0].request.content)["temperature"] == 0

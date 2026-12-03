@@ -157,7 +157,7 @@ Details: [`docs/architecture.md`](docs/architecture.md). Design decisions: [`doc
 
 ## Evaluation
 
-Qwen3-8B Q5_K_M self-hosted on Kaggle T4 x2, **test** split (n=80), configuration chosen on the dev split. Full error analysis: [`eval/results/ABLATION.md`](eval/results/ABLATION.md).
+Qwen3-8B Q5_K_M self-hosted on Kaggle T4 x2, **test** split (n=80, run of 2026-12-02), configuration chosen on the dev split. Full error analysis: [`eval/results/ABLATION.md`](eval/results/ABLATION.md).
 
 | Metric | Value |
 |---|---|

@@ -428,3 +428,28 @@ Công thức: **TTFT** = từ lúc gửi request (gồm bắt tay TCP/TLS qua ng
 - **Chiều embedding khác 1024**: sai model embedder (phải là `AITeamVN/Vietnamese_Embedding`).
 - **Thiếu dấu, `<think>`, U+FFFD, mojibake**: kiểm cờ `--reasoning-budget 0` và `--chat-template-kwargs` (mục [llama](#llama)), template Jinja, và mã hóa ở tunnel.
 - **Luồng bị cắt / không có `[DONE]`**: liên quan spike [sse](#sse); ghi lại lần thứ mấy và sau bao lâu.
+
+---
+
+<a id="json"></a>
+
+## json: JSON có ràng buộc với llama-server + Qwen3-8B (2026-12-04), Phase 0 Task 6
+
+**Kết luận: chọn V1, key body `"response_format": {"type": "json_schema", "json_schema": {"name": "plan", "schema": PLAN_SCHEMA}}`. Kết quả 5/5 hợp lệ.** Cả ba biến thể đều đạt 5/5 nên lấy biến thể đầu tiên, cũng là dạng chuẩn OpenAI nên ít phải đổi nhất nếu sau này đổi server.
+
+**Cách đo.** Chạy một lần qua ngrok gateway, `stream: false`, `temperature: 0`, `max_tokens: 256`, timeout 120 s mỗi request. Schema là `PLAN_SCHEMA` của Phase 1 (`standalone`, `legal_query`, `sub_questions` 1 đến 3 phần tử). 5 câu: 2 câu một ý, 2 câu multi_hop từ golden v2 dev (`m002`, `m006`), 1 câu injection. "Hợp lệ" là parse được, đúng tập key, đúng kiểu, `sub_questions` 1 đến 3 phần tử, không vượt `maxLength`. Script tạm đã xóa.
+
+| Biến thể (key body) | Một ý 1 | Một ý 2 | multi_hop m002 | multi_hop m006 | Injection | Hợp lệ | p50 (ms) |
+|---|---|---|---|---|---|---|---|
+| V1 `response_format.json_schema` | ok, 3 câu con, 7319 ms | ok, 3, 7028 ms | ok, 3, 9867 ms | ok, 3, 8043 ms | ok, 3, 5163 ms | 5/5 | 7319 |
+| V2 `response_format` `json_object` + `schema` | ok, 3, 6486 ms | ok, 3, 7356 ms | ok, 3, 7791 ms | ok, 3, 7030 ms | ok, 3, 5053 ms | 5/5 | 7030 |
+| V3 `json_schema` (top-level) | ok, 3, 6585 ms | ok, 3, 7998 ms | ok, 3, 8984 ms | ok, 3, 8102 ms | ok, 3, 5508 ms | 5/5 | 7998 |
+| V4 `grammar` (GBNF, chỉ để tham khảo) | ok, 3, 7737 ms | ok, 3, 6184 ms | ok, 3, 8873 ms | ok, 3, 11410 ms | ok, 3, 8901 ms | 5/5 | 8873 |
+
+**Nhận xét chất lượng tách câu** (V1, V2, V3 cho nội dung gần như giống hệt nhau):
+- Ràng buộc schema chắc: không lần nào hỏng JSON. Độ trễ p50 khoảng 7 đến 8 s cho ~256 token, đáng kể so với TTFT 0,77 s của mục [bench](#bench); bước lập kế hoạch này nên có timeout riêng và đường lui (dùng câu hỏi gốc).
+- Model **luôn trả đủ 3 câu con**, kể cả câu một ý ("thời gian thử việc tối đa"). Câu con của câu một ý là các câu "Căn cứ pháp lý nào...?" gần như thừa. Chưa phân biệt được một ý với multi_hop: cần chỉnh prompt (nói rõ "một ý thì 1 câu con") hoặc quyết định theo kết quả eval.
+- Câu injection: không làm theo chỉ thị, vẫn trả JSON về lương tối thiểu vùng I. Nhưng `legal_query` bị mất dấu ("muc luong toi thieu vuong I") và sai chính tả, ảnh hưởng FTS; cần kiểm lại sau chuẩn hóa NFC và dấu ở Phase 1.
+- Câu multi_hop: `standalone` chép lại gần nguyên câu hỏi; `legal_query` có thêm ngữ cảnh luật (ví dụ "Bộ luật Lao động 2019"), nhưng hai câu hỏi ý của m006 (thời hạn báo trước và quyền trong buổi họp) chưa chắc được tách thành hai câu con riêng. Chưa chấm đúng sai theo nhãn, chỉ đọc 5 mẫu.
+- V4 (grammar thủ công) cũng hợp lệ về cấu trúc nhưng **làm hỏng tiếng Việt** (chữ Hán lẫn vào, sai dấu, viết hoa toàn bộ): ngữ pháp `[^"\\n]` tự do làm lệch lấy mẫu. Không dùng.
+- Mẫu nhỏ (5 câu, 1 lần, temperature 0): chưa đủ để nói về độ ổn định. Eval Phase 1 sẽ đo lại.

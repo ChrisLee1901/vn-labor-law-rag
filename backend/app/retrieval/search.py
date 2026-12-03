@@ -20,6 +20,7 @@ CANDIDATES = 40
 MAX_QUERY_CHARS = 2000  # trần đầu vào cho regex ref (an toàn độ phức tạp / lạm dụng)
 EMBED_DIM = 1024
 MAX_RERANK_CHARS = 8000  # giới hạn của gateway /v1/rerank
+FTS_WEIGHT = 1.0  # trọng số nhánh FTS trong hybrid_search (nhánh vector luôn 1); Task 7 chốt 1.0 (dev hit@1 .7308 vs .7115, xem eval/results/ABLATION.md)
 
 
 @dataclass
@@ -61,14 +62,19 @@ async def _pinned(
 
 
 async def _hybrid(
-    conn, question: str, as_of: date, index_version: int, vec: list[float] | None
+    conn,
+    question: str,
+    as_of: date,
+    index_version: int,
+    vec: list[float] | None,
+    fts_weight: float = FTS_WEIGHT,
 ) -> list[tuple[str, str, float]]:
     qe = "[" + ",".join(map(str, vec)) + "]" if vec is not None else None
     tq = build_tsquery(
         question
     )  # bỏ dấu SAU khi lọc từ dừng có dấu ("tôi", "có" không thành nhiễu)
     cur = await conn.execute(
-        "select id, parent_id, score from hybrid_search(%s::text, %s::text, %s::halfvec, %s, %s::date, %s)",
+        "select id, parent_id, score from hybrid_search(%s::text, %s::text, %s::halfvec, %s, %s::date, %s, %s, 1)",
         (
             tq,
             strip_diacritics(tq) if tq else None,
@@ -76,6 +82,7 @@ async def _hybrid(
             index_version,
             as_of,
             CANDIDATES,
+            fts_weight,
         ),
     )
     return await cur.fetchall()
@@ -121,6 +128,7 @@ async def retrieve(
     online: bool,
     trace=None,
     pin_text: str | None = None,
+    fts_weight: float = FTS_WEIGHT,
 ) -> list[Candidate]:
     """Online: embed + hybrid + rerank. Offline (hoặc gateway lỗi): FTS-only, xếp theo RRF. Tối đa 6 Điều cha, ID ghim đứng đầu.
 
@@ -142,7 +150,9 @@ async def retrieve(
         except (LLMOffline, TimeoutError):
             pass
     with span("hybrid_search"):
-        rows = await _hybrid(conn, question, as_of, index_version, vec)
+        # offline luôn 1.0: fts_weight=0 mà không có vector thì không còn nhánh nào ra kết quả
+        w = fts_weight if vec is not None else 1.0
+        rows = await _hybrid(conn, question, as_of, index_version, vec, w)
     cands = _by_rrf(rows)
     if vec is not None and rows:
         try:

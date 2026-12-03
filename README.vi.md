@@ -152,7 +152,7 @@ Chi tiết: [`docs/architecture.md`](docs/architecture.md). Lý do từng lựa 
 
 ## Kết quả đánh giá
 
-Qwen3-8B Q5_K_M tự host trên Kaggle T4 x2, split **test** (n=80), cấu hình chọn trên split dev. Phân tích lỗi đầy đủ: [`eval/results/ABLATION.md`](eval/results/ABLATION.md).
+Qwen3-8B Q5_K_M tự host trên Kaggle T4 x2, split **test** (n=80, lần chạy 2026-12-02), cấu hình chọn trên split dev. Phân tích lỗi đầy đủ: [`eval/results/ABLATION.md`](eval/results/ABLATION.md).
 
 | Chỉ số | Giá trị |
 |---|---|

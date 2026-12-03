@@ -1,12 +1,14 @@
 """Eval truy xuất (ranx, cấp Điều) trên index đóng băng + embedding câu hỏi đã cache.
 
 Chạy: python -m rag_pipelines.eval.retrieval_eval --index eval/index/v1.parquet --golden eval/golden/v1.jsonl
-        --modes fts,dense,hybrid[,hybrid_rerank] --split test --out eval/results/retrieval_v1.json [--markdown out.md]
+        --modes fts,dense,hybrid[,hybrid_rerank,dense_rerank] --split test --out eval/results/retrieval_v1.json [--markdown out.md]
+        [--fts-weight W]  (áp cho hybrid và hybrid_rerank; mặc định FTS_WEIGHT của backend)
         [--compare eval/baselines/main.json --max-drop 0.03] [--refresh-cache]
 
 - Nạp index vào Postgres local (`--database-url`, mặc định rag-pg của scripts/test-db.sh) rồi gọi đúng đường đi của backend:
   fts = `_hybrid` không vector (nhánh offline của API), hybrid = `_hybrid` + vector đã cache, dense = hybrid_search chỉ nhánh vector,
-  hybrid_rerank = `retrieve(online=True)` qua Gateway sống (cần LLM_BASE_URL + LLM_API_KEY, ngược lại bỏ qua mode).
+  hybrid_rerank = `retrieve(online=True)` qua Gateway sống (cần LLM_BASE_URL + LLM_API_KEY, ngược lại bỏ qua mode),
+  dense_rerank = như hybrid_rerank nhưng `fts_weight=0` (chỉ nhánh vector rồi rerank).
 - Mỗi mode: xếp Điều cha theo đoạn tốt nhất (dedupe), giữ 20 Điều; gold và kết quả đều quy về cấp Điều (`<code>:D<n>` / `<code>:PL<n>`).
 - Chỉ tính các câu có gold. `--compare`: exit 1 nếu recall@10 hoặc mrr@10 của mode `hybrid` giảm quá `--max-drop` (tuyệt đối).
 - Cache: eval/cache/query_emb_<model>.npy + .ids.json; thiếu id -> báo "chạy --refresh-cache khi Kaggle bật".
@@ -27,7 +29,14 @@ import psycopg
 from app.legal.normalize import strip_diacritics
 from app.llm.gateway import Gateway, LLMOffline
 import app.retrieval.search as backend_search
-from app.retrieval.search import CANDIDATES, EMBED_DIM, _by_rrf, _hybrid, retrieve
+from app.retrieval.search import (
+    CANDIDATES,
+    EMBED_DIM,
+    FTS_WEIGHT,
+    _by_rrf,
+    _hybrid,
+    retrieve,
+)
 from app.retrieval.tsquery import build_tsquery
 from psycopg import AsyncConnection
 from ranx import Qrels, Run, evaluate
@@ -39,7 +48,8 @@ from rag_pipelines.ingest import GatewayEmbed, embed_all
 ROOT = Path(__file__).resolve().parents[3]
 METRICS = ["hit_rate@1", "recall@5", "recall@10", "recall@20", "mrr@10", "ndcg@10"]
 GATED = ("recall@10", "mrr@10")
-MODES = ("fts", "dense", "hybrid", "hybrid_rerank")
+MODES = ("fts", "dense", "hybrid", "hybrid_rerank", "dense_rerank")
+RERANK_MODES = ("hybrid_rerank", "dense_rerank")
 TOP = 20
 DEFAULT_DB = "postgresql://postgres:postgres@localhost:54329/postgres"
 DEFAULT_MODEL = "AITeamVN/Vietnamese_Embedding"
@@ -109,10 +119,10 @@ def markdown(res: dict) -> str:
         f"| {m} | " + " | ".join(f"{res[m][k]:.3f}" for k in METRICS) + " |"
         for m in modes
     ]
-    if "hybrid_rerank" in modes:
+    if set(RERANK_MODES) & set(modes):
         lines += [
             "",
-            "hybrid_rerank trả tối đa 6 Điều cha (đúng như API), nên recall@10/20 của dòng này xấp xỉ recall@6, không so trực tiếp với các mode khác.",
+            "hybrid_rerank / dense_rerank trả tối đa 6 Điều cha (đúng như API), nên recall@10/20 của dòng này xấp xỉ recall@6, không so trực tiếp với các mode khác.",
         ]
     return "\n".join(lines) + "\n"
 
@@ -231,18 +241,33 @@ async def search(
     vec: list[float] | None,
     gw: Gateway | None,
     version: int,
+    fts_weight: float | None = None,
 ) -> list[str]:
     as_of = date.fromisoformat(it.as_of)
-    if mode == "hybrid_rerank":
+    w = FTS_WEIGHT if fts_weight is None else fts_weight
+    if mode in RERANK_MODES:
         return [
             c.parent_id
-            for c in await retrieve(it.question, as_of, gw, conn, version, online=True)
+            for c in await retrieve(
+                it.question,
+                as_of,
+                gw,
+                conn,
+                version,
+                online=True,
+                fts_weight=0.0 if mode == "dense_rerank" else w,
+            )
         ]
     rows = await (
         _dense(conn, it.question, as_of, version, vec)
         if mode == "dense"
         else _hybrid(
-            conn, it.question, as_of, version, vec if mode == "hybrid" else None
+            conn,
+            it.question,
+            as_of,
+            version,
+            vec if mode == "hybrid" else None,
+            w if mode == "hybrid" else 1.0,  # fts không vector: weight 0 sẽ rỗng
         )
     )
     return [c.parent_id for c in _by_rrf(rows)]
@@ -255,6 +280,7 @@ async def run_modes(
     modes: list[str],
     vecs: dict[str, list[float]],
     gw: Gateway | None,
+    fts_weight: float | None = None,
 ) -> dict[str, dict[str, list[str]]]:
     out: dict[str, dict[str, list[str]]] = {m: {} for m in modes}
     backend_search.EMBED_TIMEOUT_S = backend_search.RERANK_TIMEOUT_S = (
@@ -263,7 +289,9 @@ async def run_modes(
     async with await AsyncConnection.connect(db_url, autocommit=True) as conn:
         for m in modes:
             for it in items:
-                out[m][it.id] = await search(conn, it, m, vecs.get(it.id), gw, version)
+                out[m][it.id] = await search(
+                    conn, it, m, vecs.get(it.id), gw, version, fts_weight
+                )
     return out
 
 
@@ -277,6 +305,7 @@ async def _ready(gw: Gateway) -> bool:
 
 
 def refresh_cache(golden: list[GoldItem], model: str) -> None:
+    # shortcut: ghi đè cache chỉ với golden đang truyền; chạy cho từng file sẽ xóa dòng của file kia, nâng cấp: gộp theo id
     emb = GatewayEmbed()
     try:
         vecs = embed_all([g.question for g in golden], emb)  # batch 32 + retry
@@ -300,6 +329,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", type=Path)
     ap.add_argument("--markdown", type=Path)
     ap.add_argument("--compare", type=Path)
+    ap.add_argument("--fts-weight", type=float, default=None)
     ap.add_argument("--max-drop", type=float, default=0.03)
     ap.add_argument("--refresh-cache", action="store_true")
     ap.add_argument("--embed-model", default=DEFAULT_MODEL)
@@ -327,15 +357,15 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: no golden items with gold in split '{a.split}'", file=sys.stderr)
         return 2
     gw = None
-    if "hybrid_rerank" in modes:
+    if set(RERANK_MODES) & set(modes):
         base = os.environ.get("LLM_BASE_URL")
         gw = StrictGateway(base, os.environ.get("LLM_API_KEY", "")) if base else None
         if gw is None or not run_async(_ready(gw)):
             print(
-                "skip hybrid_rerank: LLM_BASE_URL chưa đặt hoặc gateway không sẵn sàng",
+                "skip hybrid_rerank/dense_rerank: LLM_BASE_URL chưa đặt hoặc gateway không sẵn sàng",
                 file=sys.stderr,
             )
-            modes.remove("hybrid_rerank")
+            modes = [m for m in modes if m not in RERANK_MODES]
     try:
         vecs = (
             load_cache(cache_base(a.embed_model), items, a.embed_model)
@@ -351,7 +381,9 @@ def main(argv: list[str] | None = None) -> int:
     with psycopg.connect(a.database_url, autocommit=True) as conn:
         version = load_frozen(a.index, conn)
     try:
-        runs = run_async(run_modes(a.database_url, version, items, modes, vecs, gw))
+        runs = run_async(
+            run_modes(a.database_url, version, items, modes, vecs, gw, a.fts_weight)
+        )
     except GatewayLost as e:
         print(f"error: {e}", file=sys.stderr)
         return 2

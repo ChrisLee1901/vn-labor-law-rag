@@ -464,16 +464,39 @@ def test_run_propagates_rate_limit_so_no_partial_result_is_written(
 # ---------- chọn split / CLI ----------
 
 
-def test_split_guard_refuses_dev_and_selects_test_only():
+def test_select_items_by_split():
     g = [
         gi("a", "single", ["X:D1"], split="dev"),
         gi("b", "single", ["X:D1"], split="test"),
     ]
     assert [i.id for i in ae.select_items(g, "test")] == ["b"]
-    with pytest.raises(ValueError, match="test"):
-        ae.select_items(g, "dev")
+    assert [i.id for i in ae.select_items(g, "dev")] == ["a"]
+    with pytest.raises(ValueError, match="split"):
+        ae.select_items(g, "train")
     with pytest.raises(SystemExit):
-        ae.main(["--base-url", "http://x", "--label", "m", "--split", "dev"])
+        ae.main(["--base-url", "http://x", "--label", "m", "--split", "train"])
+
+
+def test_multi_golden_rejects_duplicate_ids(tmp_path, capsys):
+    line = json.dumps(
+        {
+            "id": "q1",
+            "question": "?",
+            "answer": "",
+            "gold": ["BLLD:D1"],
+            "type": "single",
+            "as_of": "2026-12-03",
+            "split": "dev",
+            "source_quote": "",
+        }
+    )
+    f1, f2 = tmp_path / "a.jsonl", tmp_path / "b.jsonl"
+    f1.write_text(line + "\n", encoding="utf-8")
+    f2.write_text(line + "\n", encoding="utf-8")
+    code = ae.main(
+        ["--base-url", "http://x", "--label", "m", "--golden", str(f1), str(f2)]
+    )
+    assert code == 2 and "q1" in capsys.readouterr().err
 
 
 def test_cli_requires_base_url_and_valid_label(monkeypatch, capsys):
@@ -575,7 +598,7 @@ def sample_result():
 def test_sample_result_values_and_schema():
     r = sample_result()
     ae.check_schema(r)
-    assert r["schema_version"] == 1 and r["split"] == "test" and r["n_queries"] == 9
+    assert r["schema_version"] == 2 and r["split"] == "test" and r["n_queries"] == 9
     assert r["base_url_kind"] == "prod" and "example" not in json.dumps(r)
     m = r["metrics"]
     # precision: 5 đúng trong 6 trích ([S9] của t1 bịa); o1 không có gold nên không tính
@@ -604,9 +627,9 @@ def test_sample_result_values_and_schema():
 def test_check_schema_rejects_bad_results():
     r = sample_result()
     for mutate in (
-        lambda d: d.update(split="dev"),
+        lambda d: d.update(split="train"),
         lambda d: d.update(n_queries=0),
-        lambda d: d.update(schema_version=2),
+        lambda d: d.update(schema_version=3),
         lambda d: d["metrics"].pop("numeric_match"),
         lambda d: d["metrics"].update(citation_recall=1.5),
         lambda d: d.update(base_url="https://x"),
@@ -631,3 +654,76 @@ def test_markdown_lists_every_metric_and_denominator():
     for k in ae.METRICS:
         assert k in md
     assert "p95" in md
+
+
+# ---------- context/generation recall, bootstrap, compare ----------
+
+
+def test_context_and_generation_recall():
+    row = ae.score_item(
+        gi("q1", "multi_hop", ["BLLD:D35", "ND145-2020:D12"]),
+        res("Theo [S1].", sources={"S1": "BLLD:D35", "S2": "ND145-2020:D12"}),
+    )
+    assert row["context_ids"] == ["BLLD:D35", "ND145-2020:D12"]
+    assert row["context_recall"] == 1.0
+    assert row["generation_recall"] == 0.5
+
+
+def test_generation_recall_none_when_gold_not_in_context():
+    row = ae.score_item(
+        gi("q1", "single", ["BLLD:D35"]), res("Theo [S1].", sources={"S1": "BLLD:D1"})
+    )
+    assert row["context_recall"] == 0.0 and row["generation_recall"] is None
+
+
+def test_context_recall_none_without_gold_or_when_failed():
+    s = ae.score_item(gi("q", "unanswerable"), res("A", sources={"S1": "BLLD:D1"}))
+    assert s["context_recall"] is None and s["generation_recall"] is None
+    f = ae.score_item(
+        gi("q", "single", ["BLLD:D1"]), res("", finished=False, error="x")
+    )
+    assert f["context_ids"] == [] and f["context_recall"] is None
+    m = ae.aggregate([s, f])
+    assert "context_recall" not in m and "generation_recall" not in m
+
+
+def test_bootstrap_diff_detects_shift_and_pairs_by_id():
+    a = [{"id": str(i), "citation_recall": 0.5} for i in range(40)]
+    b = [{"id": str(i), "citation_recall": 1.0} for i in range(1, 41)]
+    mean, lo, hi, n = ae.bootstrap_diff(a, b, "citation_recall")
+    assert n == 39 and mean == pytest.approx(0.5) and lo > 0
+
+
+def test_bootstrap_diff_zero_when_equal_and_skips_none():
+    a = [{"id": str(i), "citation_recall": float(i % 2)} for i in range(30)]
+    mean, lo, hi, n = ae.bootstrap_diff(a, a, "citation_recall")
+    assert mean == 0 and lo == 0 and hi == 0 and n == 30
+    b = [{"id": "0", "context_recall": None}, {"id": "1", "context_recall": 1.0}]
+    assert ae.bootstrap_diff(b, b, "context_recall")[3] == 1
+
+
+def test_compare_cli_writes_markdown(tmp_path, capsys):
+    def result(label, recall):
+        items = [
+            {
+                "id": f"q{i}",
+                "type": "single",
+                "status": "ok",
+                "gold_articles": ["BLLD:D1"],
+                "cited": 1,
+                "cited_correct": 1,
+                "citation_recall": recall,
+            }
+            for i in range(10)
+        ]
+        r = sample_result()
+        r.update(label=label, n_queries=len(items), items=items, split="dev")
+        return r
+
+    a, b, out = tmp_path / "a.json", tmp_path / "b.json", tmp_path / "o.md"
+    a.write_text(json.dumps(result("a", 0.5)), encoding="utf-8")
+    b.write_text(json.dumps(result("b", 1.0)), encoding="utf-8")
+    assert ae.main(["--compare", str(a), str(b), "--markdown", str(out)]) == 0
+    md = out.read_text(encoding="utf-8")
+    assert "citation_recall | all" in md and "citation_precision | single" in md
+    assert "context_recall |" not in md  # old rows lack the field: no pairs, no line

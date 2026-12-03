@@ -1,7 +1,7 @@
 """Suy ra ngày hiệu lực (`as_of`) mà người dùng hỏi từ câu hỏi."""
 
 import re
-from datetime import date
+from datetime import date, timedelta
 
 from app.legal.normalize import nfc, strip_diacritics
 
@@ -19,6 +19,18 @@ _CITED = re.compile(
     r"\d+/\d{4}/[a-zđ0-9-]+[\s,]*(?:ngay\s*)?"
     r"(?:\d{1,2}[/.-]\d{1,2}[/.-]\d{4}|\d{1,2}\s+thang\s+\d{1,2}\s+nam\s+\d{4})"
 )
+# Mốc tương đối ("năm sau", "tháng trước"); không tính khi theo sau là "khi"/"do" ("năm sau khi nghỉ").
+# Có dấu thì khớp trên chữ có dấu để "tôi/tối/sáu" không bị nhầm với "tới/sau".
+# shortcut: câu hỏi hoàn toàn không dấu thì "toi"=tôi/tới, "sau"=sáu/sau mơ hồ (chấp nhận "tháng toi" = tháng tới), nâng cấp: cần mô hình ngôn ngữ.
+_REL = r"(?<!\w)({}\s+(?:{})|sang\s+{}|{}\s+(?:{}))(?!\w)(?!\s+(?:khi|do)(?!\w))"
+_RELATIVE = re.compile(
+    _REL.format("nam", "sau|toi|nay|ngoai|truoc", "nam", "thang", "sau|toi|truoc")
+)
+_RELATIVE_ACCENT = re.compile(
+    _REL.format("năm", "sau|tới|nay|ngoái|trước", "năm", "tháng", "sau|tới|trước")
+)
+# Từ ngay trước cụm là số đếm ("2 năm trước", "vài năm sau") thì đó là khoảng thời gian, không phải mốc.
+_COUNT = {"mot", "hai", "ba", "bon", "nam", "sau", "vai", "may", "nhieu", "cac"}
 
 
 def _date(y: int, m: int, d: int) -> date | None:
@@ -28,9 +40,36 @@ def _date(y: int, m: int, d: int) -> date | None:
         return None
 
 
+def _relative(q: str, today: date) -> list[date]:
+    n = nfc(q).lower()
+    plain = strip_diacritics(n)
+    rx = _RELATIVE if n == plain else _RELATIVE_ACCENT
+    found: list[date] = []
+    for m in rx.finditer(n):
+        prev = strip_diacritics(n[: m.start()]).split()[-1:]
+        if prev and (prev[0].isdigit() or prev[0] in _COUNT):
+            continue
+        w = strip_diacritics(m[1]).split()
+        if w[0] == "thang":
+            first = date(today.year, today.month, 1)
+            found.append(
+                (first - timedelta(days=1))
+                if w[1] == "truoc"
+                else date(today.year + today.month // 12, today.month % 12 + 1, 1)
+            )
+        elif w[-1] in ("sau", "toi") or w[0] == "sang":
+            found.append(date(today.year + 1, 1, 1))
+        elif w[-1] == "nay":
+            found.append(today)
+        else:
+            found.append(date(today.year - 1, 12, 31))
+    return list(dict.fromkeys(found))
+
+
 def extract_as_ofs(q: str, today: date) -> list[date]:
     """Mọi mốc cùng mức chính xác cao nhất trong câu, theo thứ tự xuất hiện, bỏ trùng; không có thì [today].
-    "năm 2026 và năm 2027" -> [2026-12-31, 2027-01-01]; mức cao hơn (ngày đủ > tháng/năm > năm) thắng."""
+    "năm 2026 và năm 2027" -> [2026-12-31, 2027-01-01]; mức cao hơn (ngày đủ > tháng/năm > năm) thắng.
+    Mốc tương đối ("năm sau", "tháng trước") chỉ dùng khi không có mốc tuyệt đối."""
     n = strip_diacritics(nfc(q)).lower()
     n = _CITED.sub(" ", n)
     for rx in (_DMY, _LONG):
@@ -47,7 +86,7 @@ def extract_as_ofs(q: str, today: date) -> list[date]:
         y = int(m[1])
         if 1990 <= y <= 2100 and not _LAW_BEFORE.search(n[: m.start()]):
             found.append(date(y, 1, 1) if y > today.year else date(y, 12, 31))
-    return list(dict.fromkeys(found)) or [today]
+    return list(dict.fromkeys(found)) or _relative(q, today) or [today]
 
 
 def extract_as_of(q: str, today: date) -> date:

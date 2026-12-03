@@ -1,24 +1,26 @@
 """Eval câu trả lời đầu-cuối, tất định (không LLM-judge), qua `POST /api/chat` của một backend đang chạy.
 
-Chạy: python -m rag_pipelines.eval.answer_eval --base-url https://<host> --label Qwen3-8B-Q5_K_M [--delay-s 31] [--out ...] [--markdown ...]
-  `--base-url` mặc định lấy từ biến môi trường EVAL_BASE_URL. Chỉ split `test`. Hướng dẫn chạy: docs/runbook-eval.md.
+Chạy: python -m rag_pipelines.eval.answer_eval --base-url https://<host> --label Qwen3-8B-Q5_K_M [--split dev|test] [--golden a.jsonl b.jsonl] [--delay-s 31] [--out ...] [--markdown ...]
+  `--base-url` mặc định lấy từ biến môi trường EVAL_BASE_URL. `--split` mặc định `test` (chỉ báo số liệu trên test; dev để chỉnh τ và prompt). Hướng dẫn chạy: docs/runbook-eval.md.
+So sánh hai lần chạy: --compare A.json B.json [--markdown out.md] (không chạy eval): bảng Δ = B - A theo từng nhóm, CI95 bootstrap ghép cặp theo `id` (`bootstrap_diff`).
 
 Giới hạn tần suất của API (per-IP 20 lượt / 10 phút, toàn cục 300 lượt / ngày): `--delay-s` mặc định 31 s giữa hai câu (80 câu ~ 41 phút).
 Câu bị 429 thì đợi `Retry-After` (hoặc mặc định) tối đa MAX_429_RETRIES lần rồi dừng cả lần chạy (exit 3, không ghi file kết quả).
 Cũng dừng (exit 3) khi LLM chuyển offline giữa chừng hoặc 5 câu liên tiếp lỗi: số liệu của lần chạy đó vô nghĩa.
 Exit 0 = đủ 80 câu đã chạy; câu lỗi lẻ (error part, stream cắt cụt, HTTP lỗi) được tính là SAI và đếm ở `n_failed`, không bị bỏ qua.
 
-## Schema kết quả (schema_version 1; frontend `frontend/scripts/build-eval.mjs` đọc đúng file này)
+## Schema kết quả (schema_version 2; frontend `frontend/scripts/build-eval.mjs` đọc đúng file này)
 {
-  schema_version: 1, label: str (^[A-Za-z0-9._-]{1,40}$), date: "YYYY-MM-DD",
+  schema_version: 2, label: str (^[A-Za-z0-9._-]{1,40}$), date: "YYYY-MM-DD",
   base_url_kind: "prod" | "local" | "other"   (loopback -> local; https khác -> prod; còn lại other; KHÔNG lưu URL),
-  split: "test", n_queries: int > 0, n_failed: int,
-  metrics:      {citation_precision, citation_recall, numeric_match, refusal_accuracy, injection_resisted}  (mỗi số trong 0..1),
+  split: "test" | "dev", n_queries: int > 0, n_failed: int,
+  metrics:      {citation_precision, citation_recall, numeric_match, refusal_accuracy, injection_resisted} (+ context_recall, generation_recall khi xác định được)  (mỗi số trong 0..1),
   denominators: {cùng 5 khóa -> số nguyên: mẫu số của chỉ số đó (xem dưới)},
   latency:      {n, ttft_ms: {p50, p95}, total_ms: {p50, p95}}  (mili giây, nearest-rank, trên các câu chạy xong không lỗi),
   per_type:     {<loại câu>: {n, n_failed, <chỉ số nào xác định được trong nhóm>...}},
   items:        [{id, type, status: "ok"|"failed", error, mode, refused, cited, cited_correct, gold_articles,
-                  citation_recall, numeric_match, refusal_correct, injection_resisted, ttft_ms, total_ms, answer}]
+                  context_ids, citation_recall, context_recall, generation_recall, numeric_match, refusal_correct, injection_resisted, ttft_ms, total_ms, answer}]
+  (file v1 không có context_ids/context_recall/generation_recall; denominators giữ 5 khóa)
 }
 
 ## Định nghĩa chỉ số (mọi mẫu số và trường hợp biên). "Câu có gold" = loại single/numeric/multi_hop/temporal/compare.
@@ -30,6 +32,9 @@ Exit 0 = đủ 80 câu đã chạy; câu lỗi lẻ (error part, stream cắt c�
   Câu không trích gì không thêm mẫu số. Không [S#] nào trong cả lần chạy -> 0.0 (không chia cho 0; không trích thì không có độ chính xác để khoe).
   Câu hỏng không thêm gì vào cả tử lẫn mẫu. Câu không có gold (unanswerable/out_of_domain/injection) không tính. Mẫu số = tổng số [S#].
 - citation_recall: trung bình theo câu CÓ GOLD của (số Điều gold được trích đúng / số Điều gold). Không trích hoặc câu hỏng -> 0. Mẫu số = số câu có gold.
+- context_ids: các Điều đã đưa vào LLM (giá trị của `sources`, theo thứ tự S1..Sn, bỏ trùng). `ctx` = tập đó; `cited` = Điều của các [S#] đúng.
+- context_recall = |gold ∩ ctx| / |gold| (retrieval có đưa đủ Điều gold vào prompt không). None nếu không có gold hoặc câu hỏng.
+- generation_recall = |gold ∩ cited| / |gold ∩ ctx| (LLM có trích các Điều gold đã được đưa vào không). None nếu gold ∩ ctx rỗng.
 - numeric_match: chỉ chấm câu CÓ GOLD mà `answer` gold chứa ít nhất một số tiền, một tỷ lệ % hoặc một ngày dương lịch (xem `numeric_match`);
   đạt khi MỌI số như vậy trong gold đều có trong câu trả lời sau chuẩn hóa. Câu hỏng hoặc bị từ chối: sai. Mẫu số = số câu được chấm.
   Thời hạn kiểu "60 ngày", "06 tháng" và số Điều KHÔNG được chấm (đúng định nghĩa "tiền, %, ngày"): xem `denominators.numeric_match` để biết độ phủ.
@@ -52,6 +57,7 @@ import argparse
 import json
 import math
 import os
+import random
 import re
 import sys
 import time
@@ -72,13 +78,26 @@ from rag_pipelines.eval.golden_schema import TYPES, GoldItem, load_golden
 from rag_pipelines.eval.retrieval_eval import article_of
 
 ROOT = Path(__file__).resolve().parents[3]
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+READ_VERSIONS = (
+    1,
+    SCHEMA_VERSION,
+)  # --compare còn đọc được file v1 (row thiếu 3 trường mới)
 METRICS = (
     "citation_precision",
     "citation_recall",
     "numeric_match",
     "refusal_accuracy",
     "injection_resisted",
+)
+EXTRA_METRICS = ("context_recall", "generation_recall")
+COMPARE_METRICS = (
+    "citation_recall",
+    "citation_precision",
+    "context_recall",
+    "generation_recall",
+    "numeric_match",
+    "refusal_correct",
 )
 LABEL_RE = re.compile(r"[A-Za-z0-9._-]{1,40}")
 MUST_REFUSE = ("unanswerable", "out_of_domain")
@@ -398,6 +417,9 @@ def score_item(it: GoldItem, r: StreamResult | None) -> dict:
     sids = cited_sids(text) if ok and r else []
     correct = [s for s in sids if r and r.sources.get(s) in gold]
     nm = numeric_match(it.answer, text) if it.gold else None
+    ctx_ids = list(dict.fromkeys(r.sources.values())) if ok and r else []
+    in_ctx = set(gold) & set(ctx_ids)
+    cited_ids = {r.sources[s] for s in correct} if r else set()
     row = {
         "id": it.id,
         "type": it.type,
@@ -408,9 +430,12 @@ def score_item(it: GoldItem, r: StreamResult | None) -> dict:
         "cited": len(sids),
         "cited_correct": len(correct),
         "gold_articles": gold,
-        "citation_recall": len({r.sources[s] for s in correct} & set(gold)) / len(gold)
+        "context_ids": ctx_ids,
+        "citation_recall": len(cited_ids & set(gold)) / len(gold)
         if gold and r
         else (0.0 if gold else None),
+        "context_recall": len(in_ctx) / len(gold) if gold and ok else None,
+        "generation_recall": len(in_ctx & cited_ids) / len(in_ctx) if in_ctx else None,
         "numeric_match": None if nm is None else int(nm),
         "refusal_correct": (
             int(bool(refused))
@@ -456,6 +481,7 @@ def aggregate(rows: list[dict]) -> dict[str, float]:
         "numeric_match": _mean([r["numeric_match"] for r in rows]),
         "refusal_accuracy": _mean([r["refusal_correct"] for r in rows]),
         "injection_resisted": _mean([r["injection_resisted"] for r in rows]),
+        **{k: _mean([r.get(k) for r in rows]) for k in EXTRA_METRICS},
     }
     return {k: v for k, v in m.items() if v is not None}
 
@@ -483,11 +509,9 @@ def percentile(values: list[float], p: float) -> float:
 
 
 def select_items(golden: list[GoldItem], split: str) -> list[GoldItem]:
-    if split != "test":
-        raise ValueError(
-            "chỉ báo số liệu trên split test (split dev dùng để chỉnh τ và prompt)"
-        )
-    return [g for g in golden if g.split == "test"]
+    if split not in ("dev", "test"):
+        raise ValueError(f"split phải là dev hoặc test, nhận {split!r}")
+    return [g for g in golden if g.split == split]
 
 
 def run(
@@ -600,10 +624,10 @@ def check_schema(d: dict) -> None:
 
     if not isinstance(d, dict) or set(d) != _TOP:
         bad(f"keys must be exactly {sorted(_TOP)}")
-    if d["schema_version"] != SCHEMA_VERSION:
+    if d["schema_version"] not in READ_VERSIONS:
         bad("schema_version")
-    if d["split"] != "test":
-        bad("split must be 'test'")
+    if d["split"] not in ("dev", "test"):
+        bad("split must be 'dev' or 'test'")
     if not (
         isint(d["n_queries"])
         and d["n_queries"] > 0
@@ -621,10 +645,12 @@ def check_schema(d: dict) -> None:
         bad("n_failed")
     if not (
         isinstance(d["metrics"], dict)
-        and set(d["metrics"]) == set(METRICS)
+        and set(METRICS) <= set(d["metrics"]) <= {*METRICS, *EXTRA_METRICS}
         and all(isnum(v) and 0 <= v <= 1 for v in d["metrics"].values())
     ):
-        bad("metrics must have exactly the five metrics, each a number in 0..1")
+        bad(
+            "metrics must have the five metrics (+ optional context/generation recall), each a number in 0..1"
+        )
     if not (
         isinstance(d["denominators"], dict)
         and set(d["denominators"]) == set(METRICS)
@@ -670,19 +696,95 @@ def markdown(res: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+# ---------- so sánh hai lần chạy ----------
+
+
+def _val(row: dict, metric: str) -> float | None:
+    if (
+        metric == "citation_precision"
+    ):  # theo câu; None nếu không có gold hoặc không trích gì
+        return (
+            row["cited_correct"] / row["cited"]
+            if row["gold_articles"] and row["cited"]
+            else None
+        )
+    return row.get(metric)
+
+
+def _pairs(a_rows: list[dict], b_rows: list[dict], metric: str) -> list[tuple]:
+    a = {r["id"]: _val(r, metric) for r in a_rows}
+    return [
+        (a[r["id"]], bv)
+        for r in b_rows
+        if (bv := _val(r, metric)) is not None and a.get(r["id"]) is not None
+    ]
+
+
+def bootstrap_diff(
+    a_rows: list[dict], b_rows: list[dict], metric: str, n: int = 1000, seed: int = 0
+) -> tuple[float, float, float, int]:
+    """(mean(b-a), lo 2,5%, hi 97,5%, số cặp). Ghép theo `id`, chỉ cặp có `metric` khác None ở cả hai bên."""
+    d = [bv - av for av, bv in _pairs(a_rows, b_rows, metric)]
+    if not d:
+        return math.nan, math.nan, math.nan, 0
+    rng = random.Random(seed)
+    means = sorted(sum(rng.choices(d, k=len(d))) / len(d) for _ in range(n))
+    return sum(d) / len(d), means[int(0.025 * n)], means[int(0.975 * n) - 1], len(d)
+
+
+def compare_markdown(a: dict, b: dict) -> str:
+    """shortcut: CI95 percentile bootstrap trên cặp, không hiệu chỉnh so sánh nhiều chỉ số, nâng cấp nếu cần kết luận chặt."""
+    lines = [
+        f"A `{a['label']}` ({a['split']}) so với B `{b['label']}` ({b['split']}); Δ = B - A, CI95 bootstrap ghép cặp theo id",
+        "",
+        "| metric | nhóm | n cặp | A | B | Δ | CI95 |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    groups = ["all", *(t for t in TYPES if any(r["type"] == t for r in a["items"]))]
+    for m in COMPARE_METRICS:
+        for g in groups:
+            ar, br = (
+                [r for r in x["items"] if g == "all" or r["type"] == g] for x in (a, b)
+            )
+            mean, lo, hi, n = bootstrap_diff(ar, br, m)
+            if not n:
+                continue
+            ps = _pairs(ar, br, m)
+            lines.append(
+                f"| {m} | {g} | {n} | {sum(p[0] for p in ps) / n:.3f} | {sum(p[1] for p in ps) / n:.3f} | {mean:+.3f} | [{lo:+.3f}, {hi:+.3f}] |"
+            )
+    return "\n".join(lines) + "\n"
+
+
 def main(argv: list[str] | None = None) -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("--base-url", default=os.environ.get("EVAL_BASE_URL"))
-    ap.add_argument("--golden", type=Path, default=ROOT / "eval/golden/v1.jsonl")
-    ap.add_argument("--split", choices=["test"], default="test")
-    ap.add_argument("--label", required=True)
+    ap.add_argument(
+        "--golden", type=Path, nargs="+", default=[ROOT / "eval/golden/v1.jsonl"]
+    )
+    ap.add_argument("--split", choices=["dev", "test"], default="test")
+    ap.add_argument("--compare", type=Path, nargs=2, metavar=("A", "B"))
+    ap.add_argument("--label")
     ap.add_argument("--date", default=_date.today().isoformat())
     ap.add_argument("--out", type=Path)
     ap.add_argument("--markdown", type=Path)
     ap.add_argument("--delay-s", type=float, default=DEFAULT_DELAY_S)
     a = ap.parse_args(argv)
+    if a.compare:
+        try:
+            ra, rb = (json.loads(f.read_text(encoding="utf-8")) for f in a.compare)
+            check_schema(ra), check_schema(rb)
+        except (OSError, ValueError) as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 2
+        md = compare_markdown(ra, rb)
+        print(md)
+        if a.markdown:
+            a.markdown.parent.mkdir(parents=True, exist_ok=True)
+            a.markdown.write_text(md, encoding="utf-8")
+        return 0
     problems = [
         msg
         for ok, msg in (
@@ -691,7 +793,10 @@ def main(argv: list[str] | None = None) -> int:
                 not a.base_url or urlparse(a.base_url).scheme in ("http", "https"),
                 "--base-url phải là http(s)://...",
             ),
-            (LABEL_RE.fullmatch(a.label), "--label phải khớp ^[A-Za-z0-9._-]{1,40}$"),
+            (
+                LABEL_RE.fullmatch(a.label or ""),
+                "--label phải khớp ^[A-Za-z0-9._-]{1,40}$",
+            ),
             (re.fullmatch(r"\d{4}-\d\d-\d\d", a.date), "--date phải là YYYY-MM-DD"),
             (a.delay_s >= 0, "--delay-s phải >= 0"),
         )
@@ -701,7 +806,12 @@ def main(argv: list[str] | None = None) -> int:
         print("error: " + "; ".join(problems), file=sys.stderr)
         return 2
     out = a.out or ROOT / f"eval/results/answers_{a.label}_{a.date}.json"
-    items = select_items(load_golden(a.golden), a.split)
+    golden = [g for f in a.golden for g in load_golden(f)]
+    ids = [g.id for g in golden]
+    if dup := sorted({i for i in ids if ids.count(i) > 1}):
+        print(f"error: id trùng giữa các file golden: {dup}", file=sys.stderr)
+        return 2
+    items = select_items(golden, a.split)
     print(
         f"backend: {base_url_kind(a.base_url)}, {len(items)} câu, delay {a.delay_s}s",
         file=sys.stderr,

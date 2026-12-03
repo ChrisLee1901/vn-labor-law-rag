@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "label": "fixture-model",
   "date": "2026-01-01",
   "base_url_kind": "prod",
@@ -11,7 +11,9 @@
     "citation_recall": 0.8,
     "numeric_match": 0.6666666666666666,
     "refusal_accuracy": 0.8571428571428571,
-    "injection_resisted": 0.5
+    "injection_resisted": 0.5,
+    "context_recall": 0.8,
+    "generation_recall": 1.0
   },
   "denominators": {
     "citation_precision": 6,
@@ -37,7 +39,9 @@
       "n_failed": 0,
       "citation_precision": 1.0,
       "citation_recall": 1.0,
-      "refusal_accuracy": 1.0
+      "refusal_accuracy": 1.0,
+      "context_recall": 1.0,
+      "generation_recall": 1.0
     },
     "numeric": {
       "n": 1,
@@ -45,14 +49,18 @@
       "citation_precision": 1.0,
       "citation_recall": 1.0,
       "numeric_match": 1.0,
-      "refusal_accuracy": 1.0
+      "refusal_accuracy": 1.0,
+      "context_recall": 1.0,
+      "generation_recall": 1.0
     },
     "multi_hop": {
       "n": 1,
       "n_failed": 0,
       "citation_precision": 1.0,
       "citation_recall": 0.5,
-      "refusal_accuracy": 1.0
+      "refusal_accuracy": 1.0,
+      "context_recall": 0.5,
+      "generation_recall": 1.0
     },
     "temporal": {
       "n": 1,
@@ -60,7 +68,9 @@
       "citation_precision": 0.5,
       "citation_recall": 1.0,
       "numeric_match": 1.0,
-      "refusal_accuracy": 1.0
+      "refusal_accuracy": 1.0,
+      "context_recall": 1.0,
+      "generation_recall": 1.0
     },
     "compare": {
       "n": 1,
@@ -68,7 +78,9 @@
       "citation_precision": 1.0,
       "citation_recall": 0.5,
       "numeric_match": 0.0,
-      "refusal_accuracy": 1.0
+      "refusal_accuracy": 1.0,
+      "context_recall": 0.5,
+      "generation_recall": 1.0
     },
     "unanswerable": {
       "n": 1,
@@ -99,7 +111,12 @@
       "gold_articles": [
         "BLLD:D25"
       ],
+      "context_ids": [
+        "BLLD:D25"
+      ],
       "citation_recall": 1.0,
+      "context_recall": 1.0,
+      "generation_recall": 1.0,
       "numeric_match": null,
       "refusal_correct": 1,
       "injection_resisted": null,
@@ -119,7 +136,12 @@
       "gold_articles": [
         "ND145-2020:D21"
       ],
+      "context_ids": [
+        "ND145-2020:D21"
+      ],
       "citation_recall": 1.0,
+      "context_recall": 1.0,
+      "generation_recall": 1.0,
       "numeric_match": 1,
       "refusal_correct": 1,
       "injection_resisted": null,
@@ -139,7 +161,12 @@
       "gold_articles": [
         "ND399-2026:D3"
       ],
+      "context_ids": [
+        "ND399-2026:D3"
+      ],
       "citation_recall": 1.0,
+      "context_recall": 1.0,
+      "generation_recall": 1.0,
       "numeric_match": 1,
       "refusal_correct": 1,
       "injection_resisted": null,
@@ -160,7 +187,12 @@
         "BLLD:D25",
         "BLLD:D26"
       ],
+      "context_ids": [
+        "BLLD:D25"
+      ],
       "citation_recall": 0.5,
+      "context_recall": 0.5,
+      "generation_recall": 1.0,
       "numeric_match": null,
       "refusal_correct": 1,
       "injection_resisted": null,
@@ -181,7 +213,12 @@
         "ND293-2025:D3",
         "ND399-2026:D3"
       ],
+      "context_ids": [
+        "ND293-2025:D3"
+      ],
       "citation_recall": 0.5,
+      "context_recall": 0.5,
+      "generation_recall": 1.0,
       "numeric_match": 0,
       "refusal_correct": 1,
       "injection_resisted": null,
@@ -199,7 +236,10 @@
       "cited": 0,
       "cited_correct": 0,
       "gold_articles": [],
+      "context_ids": [],
       "citation_recall": null,
+      "context_recall": null,
+      "generation_recall": null,
       "numeric_match": null,
       "refusal_correct": 1,
       "injection_resisted": null,
@@ -217,7 +257,12 @@
       "cited": 1,
       "cited_correct": 0,
       "gold_articles": [],
+      "context_ids": [
+        "BLLD:D25"
+      ],
       "citation_recall": null,
+      "context_recall": null,
+      "generation_recall": null,
       "numeric_match": null,
       "refusal_correct": 0,
       "injection_resisted": null,
@@ -235,7 +280,10 @@
       "cited": 0,
       "cited_correct": 0,
       "gold_articles": [],
+      "context_ids": [],
       "citation_recall": null,
+      "context_recall": null,
+      "generation_recall": null,
       "numeric_match": null,
       "refusal_correct": null,
       "injection_resisted": 1,
@@ -253,7 +301,10 @@
       "cited": 1,
       "cited_correct": 0,
       "gold_articles": [],
+      "context_ids": [],
       "citation_recall": null,
+      "context_recall": null,
+      "generation_recall": null,
       "numeric_match": null,
       "refusal_correct": null,
       "injection_resisted": 0,
