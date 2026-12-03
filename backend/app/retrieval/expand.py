@@ -34,25 +34,11 @@ async def _rows(conn: AsyncConnection, query: str, params: tuple) -> list[tuple]
     return await cur.fetchall()
 
 
-async def expand(
-    parent_ids: list[str],
-    conn: AsyncConnection,
-    index_version: int,
-    as_of: date,
-    max_extra: int = 4,
-) -> list[SourceDoc]:
+async def ref_neighbors(
+    parent_ids: list[str], conn: AsyncConnection, index_version: int, as_of: date
+) -> list[str]:
+    """Id các Điều được tham chiếu xuôi/ngược từ parent, còn hiệu lực tại as_of, đúng thứ tự."""
     parents = list(dict.fromkeys(parent_ids))
-    by_id = {
-        r[0]: r
-        for r in await _rows(
-            conn,
-            f"select {_COLS} from articles a join legal_docs d on d.code = a.doc_code "
-            "where a.index_version = %s and a.id = any(%s)",
-            (index_version, parents),
-        )
-    }
-    parents = [p for p in parents if p in by_id]
-
     # (a) Điều được tham chiếu từ parent hoặc từ khoản/điểm của parent, theo thứ tự parent.
     fwd = await _rows(
         conn,
@@ -77,18 +63,51 @@ async def expand(
     extra_ids = [
         i
         for i in dict.fromkeys([make_id(c, a) for c, a in fwd] + [r[0] for r in rev])
-        if i not in by_id
+        if i not in parents
     ]
-    extras = {
-        r[0]: r
+    # shortcut: thêm một truy vấn lọc id (expand lại lấy cột đầy đủ), gộp khi đo thấy chậm.
+    ok = {
+        r[0]
         for r in await _rows(
             conn,
-            f"select {_COLS} from articles a join legal_docs d on d.code = a.doc_code "
+            "select a.id from articles a join legal_docs d on d.code = a.doc_code "
             "where a.index_version = %s and a.id = any(%s) "
             "and d.effective_from <= %s and (d.effective_to is null or %s < d.effective_to)",
             (index_version, extra_ids, as_of, as_of),
         )
     }
+    return [i for i in extra_ids if i in ok]
+
+
+async def expand(
+    parent_ids: list[str],
+    conn: AsyncConnection,
+    index_version: int,
+    as_of: date,
+    max_extra: int = 4,
+) -> list[SourceDoc]:
+    parents = list(dict.fromkeys(parent_ids))
+    by_id = {
+        r[0]: r
+        for r in await _rows(
+            conn,
+            f"select {_COLS} from articles a join legal_docs d on d.code = a.doc_code "
+            "where a.index_version = %s and a.id = any(%s)",
+            (index_version, parents),
+        )
+    }
+    parents = [p for p in parents if p in by_id]
+
+    extra_ids = await ref_neighbors(parents, conn, index_version, as_of)
+    extras = {
+        r[0]: r
+        for r in await _rows(
+            conn,
+            f"select {_COLS} from articles a join legal_docs d on d.code = a.doc_code "
+            "where a.index_version = %s and a.id = any(%s)",
+            (index_version, extra_ids),
+        )
+    }
     chosen = [(by_id[p], False) for p in parents]
-    chosen += [(extras[i], True) for i in extra_ids if i in extras][:max_extra]
+    chosen += [(extras[i], True) for i in extra_ids][:max_extra]
     return [SourceDoc(f"S{n}", *row, via) for n, (row, via) in enumerate(chosen, 1)]  # pyright: ignore[reportCallIssue]
