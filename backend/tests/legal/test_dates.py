@@ -127,3 +127,30 @@ def test_relative_month_rollover():
     assert extract_as_ofs("tháng sau", date(2026, 12, 15)) == [date(2027, 1, 1)]
     assert extract_as_ofs("tháng trước", date(2027, 3, 10)) == [date(2027, 2, 28)]
     assert extract_as_ofs("tháng trước", date(2028, 3, 10)) == [date(2028, 2, 29)]
+
+
+@pytest.mark.parametrize(
+    "q",
+    [
+        "Mỗi tháng tôi phải đóng bao nhiêu BHXH?",
+        "Lương tháng tôi nhận thấp hơn lương tối thiểu vùng có được không?",
+        "Hằng năm tôi được nghỉ phép bao nhiêu ngày?",
+        "Cả năm tôi làm việc đủ 12 tháng",
+        "Năm tôi 60 tuổi thì nghỉ hưu được chưa?",
+        "Lao động nam tới bao nhiêu tuổi thì nghỉ hưu?",
+        "Lao động nam sáu mươi tuổi nghỉ hưu",
+        "Từ tháng sáu công ty trả lương",
+        "Làm ca tối thì tháng tối đa bao nhiêu giờ?",
+        "Năm trước khi nghỉ hưu tôi có được nâng lương không?",
+    ],
+)
+def test_relative_false_positives(q):
+    assert extract_as_ofs(q, T) == [T]
+
+
+def test_relative_toi_with_accents():
+    assert extract_as_ofs("Năm tới lương tối thiểu vùng bao nhiêu?", T) == [
+        date(2027, 1, 1)
+    ]
+    assert extract_as_ofs("Tháng tới tôi nghỉ việc", T) == [date(2027, 1, 1)]
+    assert extract_as_ofs("dau nam toi co gi moi", T) == [date(2027, 1, 1)]
