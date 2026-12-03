@@ -25,6 +25,7 @@ from app.config import (
     get_settings,
 )
 from app.db import active_index_version
+from app.pii import redact_pii
 from app.legal.dates import extract_as_of, extract_as_ofs
 from app.legal.ids import is_appendix_id
 from app.legal.normalize import nfc, question_key
@@ -305,11 +306,12 @@ async def build_plan(
                 search_q = condensed[:MAX_Q] or question
             except Exception as e:  # condense hỏng thì dùng câu hỏi gốc
                 log.warning("condense failed, using raw question: %r", e)
+    has_user_turn = any(m["role"] == "user" for m in history)
     if (
         as_of_req is None and as_of == today
-    ):  # câu hỏi không nêu ngày: lấy từ câu độc lập / lượt user trước
+    ):  # câu hỏi không nêu ngày: lấy từ câu độc lập (chỉ từ lượt 2, planner không được tự thêm ngày) / lượt user trước
         for t in (
-            search_q,
+            *((search_q,) if has_user_turn else ()),
             *(m["content"] for m in reversed(history) if m["role"] == "user"),
         ):
             if (d := extract_as_of(t[:MAX_QUERY_CHARS], today)) != today:
@@ -321,7 +323,11 @@ async def build_plan(
         "prompt_version": PROMPT_VERSION,
     }
     if qplan:
-        meta.update(sub_questions=qplan.sub_questions, rounds=0, correct_action=None)
+        meta.update(  # Langfuse nhận metadata nguyên văn: che PII ở đây
+            sub_questions=[redact_pii(q) for q in qplan.sub_questions],
+            rounds=0,
+            correct_action=None,
+        )
     if not online and (canned := await _canned(conn, question, llm)):  # type: ignore[arg-type]
         canned.meta = {**meta, "mode": "offline", "canned": True}
         return canned

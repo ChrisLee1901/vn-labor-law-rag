@@ -8,6 +8,7 @@ from app.main import create_app
 from apimock import Gateway, parse_sse, types
 from fastapi.testclient import TestClient
 from test_chat import ask, status, text_of, turn
+from test_observability import lf  # noqa: F401
 
 pytestmark = pytest.mark.usefixtures("seeded")
 
@@ -289,7 +290,8 @@ def test_injection_only_question_refused_before_planner(modular):
 def test_standalone_sets_as_of_when_question_has_no_date(modular):
     with Gateway() as gw:
         gw.plan_reply = {**ONE, "standalone": "lương tối thiểu vùng I từ 1/1/2027"}
-        ask(modular, "còn vùng I thì sao?")
+        hist = [turn("user", "Lương tối thiểu?"), turn("assistant", "Theo Điều 3.")]
+        ask(modular, "còn vùng I thì sao?", hist)
     assert modular.plans[0].meta["as_of"] == "2027-01-01"
 
 
@@ -336,3 +338,24 @@ def test_correct_rounds_zero_disables_grader(modular, env):
         ask(modular)
     assert grades(gw) == []
     assert modular.plans[0].meta["rounds"] == 0
+
+
+def test_planner_pii_never_reaches_langfuse(lf, modular):  # noqa: F811
+    phone, cccd = "0912 345 678", "001203004567"
+    with Gateway() as gw:
+        gw.plan_reply = {
+            **ONE,
+            "sub_questions": [f"Tôi tên A, CCCD {cccd}, SĐT {phone} bị nợ lương"],
+        }
+        ask(modular, f"Tôi tên A, CCCD {cccd}, SĐT {phone} bị nợ lương thì sao?")
+    assert lf.wait_for(lambda: len(lf.spans) >= 5)
+    for frag in ("345 678", cccd):
+        assert frag not in lf.raw_text, frag
+    assert "[đã ẩn]" in lf.raw_text
+
+
+def test_first_turn_planner_date_does_not_move_as_of(modular):
+    with Gateway() as gw:
+        gw.plan_reply = {**ONE, "standalone": "lương tối thiểu vùng I năm 2025"}
+        ask(modular, "lương tối thiểu vùng I là bao nhiêu?")
+    assert modular.plans[0].meta["as_of"] == chat_mod.today_vn().isoformat()
