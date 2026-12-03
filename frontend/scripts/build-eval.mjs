@@ -3,7 +3,7 @@
 export const MODES = ["fts", "dense", "hybrid", "hybrid_rerank"];
 const RETRIEVAL_KEYS = ["hit_rate@1", "recall@5", "recall@10", "recall@20", "mrr@10", "ndcg@10"];
 export const ANSWER_KEYS = ["citation_precision", "citation_recall", "numeric_match", "refusal_accuracy", "injection_resisted"];
-export const ANSWERS_SCHEMA_VERSION = 1;
+export const ANSWERS_SCHEMA_VERSION = 2;
 
 const isObj = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -24,7 +24,7 @@ function checkTest(src, label) {
 /**
  * @param {object} retrieval  `retrieval_v1.json` của rag_pipelines.eval.retrieval_eval: `{ "<mode>": {"hit_rate@1": ..}, n_queries, split, index }`
  * @param {object} [answers]  `answers_<label>_<date>.json` của rag_pipelines.eval.answer_eval (schema trong docstring của module đó):
- *   `schema_version: 1`, `split: "test"`, `n_queries`, `n_failed`, `label`, `metrics`/`denominators` (ANSWER_KEYS),
+ *   `schema_version: 2`, `split: "test"`, `n_queries`, `n_failed`, `label`, `metrics`/`denominators` (ANSWER_KEYS),
  *   `latency: {n, ttft_ms: {p50, p95}, total_ms: {p50, p95}}` (mili giây; ở đây đổi sang giây)
  * @param {string} [generatedAt] ISO 8601; script truyền giờ hiện tại
  * @returns {import("../src/content/eval-types").ReadyEval}

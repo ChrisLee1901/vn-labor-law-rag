@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { buildEvalContent } from "./build-eval.mjs";
+import { ANSWER_KEYS, buildEvalContent } from "./build-eval.mjs";
 
 const metrics = (x: number) => ({ "hit_rate@1": x, "recall@5": x + 0.1, "recall@10": x + 0.2, "recall@20": x + 0.3, "mrr@10": x + 0.05, "ndcg@10": x + 0.06 });
 const RETRIEVAL = {
@@ -13,9 +13,9 @@ const RETRIEVAL = {
   index: "eval/index/v1.parquet",
 };
 const NOW = "2026-12-01T00:00:00.000Z";
-// Hình dạng của `answers_<label>_<date>.json` do rag_pipelines.eval.answer_eval ghi (schema_version 1); độ trễ tính bằng mili giây.
+// Hình dạng của `answers_<label>_<date>.json` do rag_pipelines.eval.answer_eval ghi (schema_version 2); độ trễ tính bằng mili giây.
 const ANSWERS = {
-  schema_version: 1,
+  schema_version: 2,
   label: "Qwen3-8B-Q5_K_M",
   split: "test",
   n_queries: 80,
@@ -67,7 +67,7 @@ describe("buildEvalContent", () => {
     const c = buildEvalContent(RETRIEVAL, sample, NOW);
     expect(c.status).toBe("ready");
     expect(c.model).toBe(sample.label);
-    expect(c.answers).toMatchObject({ n_queries: sample.n_queries, n_failed: 0, ...sample.metrics, denominators: sample.denominators });
+    expect(c.answers).toMatchObject({ n_queries: sample.n_queries, n_failed: 0, ...Object.fromEntries(ANSWER_KEYS.map((k) => [k, sample.metrics[k]])), denominators: sample.denominators });
     expect(c.latency).toEqual({
       n_queries: sample.latency.n,
       ttft_p50_s: sample.latency.ttft_ms.p50 / 1000,
@@ -96,7 +96,7 @@ describe("buildEvalContent", () => {
     bad({ n_queries: 0 }, /answers.*n_queries/);
     bad({ n_queries: 1.5 }, /answers.*n_queries/);
     bad({ latency: { ...ANSWERS.latency, n: 0 } }, /latency.*n/);
-    bad({ schema_version: 2 }, /schema_version/);
+    bad({ schema_version: 3 }, /schema_version/);
     bad({ schema_version: undefined }, /schema_version/);
     bad({ n_failed: 81 }, /n_failed/);
     bad({ label: "" }, /label/);
