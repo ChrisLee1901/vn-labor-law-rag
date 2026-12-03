@@ -1,3 +1,4 @@
+import json
 import random
 import string
 from datetime import date
@@ -207,3 +208,40 @@ async def test_bad_embedding_degrades_to_fts_not_500(aconn, bad):
         "luong toi thieu", TODAY, Fake(None, "k"), aconn, 1, online=True
     )
     assert isinstance(got, list)
+
+
+class _Online(Gateway):
+    """Embedding trùng chunk A (ND293 D3); rerank cho mọi đoạn điểm bằng nhau."""
+
+    async def embed(self, texts):
+        return [json.loads(emb(0))]
+
+    async def rerank(self, query, docs, top_n):
+        return [(i, 0.5) for i in range(len(docs))]
+
+
+async def test_fts_weight_zero_matches_dense_order(aconn):
+    # "lam them gio" khớp FTS với chunk B (ND145 D12) nhưng vector gần A nhất
+    got = await retrieve(
+        "lam them gio",
+        TODAY,
+        _Online(None, "k"),
+        aconn,
+        1,
+        online=True,
+        fts_weight=0.0,
+    )
+    assert got[0].parent_id == "ND293-2025:D3"
+
+
+async def test_offline_ignores_zero_weight(aconn):
+    got = await retrieve(
+        "luong toi thieu vung 1",
+        TODAY,
+        OFFLINE,
+        aconn,
+        1,
+        online=False,
+        fts_weight=0.0,
+    )
+    assert got and got[0].parent_id == "ND293-2025:D3"

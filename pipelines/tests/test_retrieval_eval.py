@@ -323,3 +323,43 @@ def test_run_modes_lifts_backend_step_timeouts(conn, db_url, tiny):
     it = item("q1", "trả lương", ["ND145-2020:D2"])
     run_async(run_modes(db_url, 2, [it], ["fts"], {}, None))
     assert bs.EMBED_TIMEOUT_S >= 120 and bs.RERANK_TIMEOUT_S >= 120
+
+
+def test_dense_rerank_mode_passes_zero_fts_weight(monkeypatch):
+    from rag_pipelines.eval import retrieval_eval as re_
+
+    seen = {}
+
+    async def fake_retrieve(*a, **kw):
+        seen.update(kw)
+        return []
+
+    monkeypatch.setattr(re_, "retrieve", fake_retrieve)
+    it = item("q1", "lương", [])
+    run_async(re_.search(None, it, "dense_rerank", [0.0], None, 1))
+    assert seen["fts_weight"] == 0.0 and seen["online"] is True
+
+
+def test_markdown_notes_rerank_cap_for_dense_rerank():
+    r = {"dense_rerank": {k: 0.5 for k in METRICS}} | {
+        "n_queries": 1,
+        "split": "test",
+        "index": "i",
+    }
+    assert "tối đa 6" in markdown(r)
+
+
+def test_fts_weight_applies_to_hybrid_not_fts(monkeypatch):
+    from rag_pipelines.eval import retrieval_eval as re_
+
+    seen = []
+
+    async def fake_hybrid(conn, q, as_of, version, vec, w):
+        seen.append((vec is not None, w))
+        return []
+
+    monkeypatch.setattr(re_, "_hybrid", fake_hybrid)
+    it = item("q1", "lương", [])
+    for m in ("hybrid", "fts"):
+        run_async(re_.search(None, it, m, [0.0], None, 1, 0.3))
+    assert seen == [(True, 0.3), (False, 1.0)]
