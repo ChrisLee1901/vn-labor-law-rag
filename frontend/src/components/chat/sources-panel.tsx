@@ -2,13 +2,24 @@
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
+import { ChevronDown } from "lucide-react";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import type { StepItem } from "@/lib/api-types";
 import type { SourceItem } from "@/lib/chat-types";
 import { isSafeSourceUrl } from "@/lib/docs-cache";
 import { cn, focusRing } from "@/lib/utils";
 import { SourceEffectiveness } from "./source-info";
 
 /** Danh sách S1..Sn của câu trả lời đang chọn; mục đang xem có gạch chân màu cite. */
-export function SourcesPanel({ sources, activeId }: { sources: SourceItem[]; activeId?: string }) {
+const STEP_LABELS: Record<string, string> = {
+  plan: "Phân tích",
+  search: "Tìm kiếm",
+  check: "Kiểm tra",
+  follow_refs: "Theo dẫn chiếu",
+  retry: "Tìm lại",
+};
+
+export function SourcesPanel({ sources, activeId, steps }: { sources: SourceItem[]; activeId?: string; steps?: StepItem[] }) {
   const activeRef = useRef<HTMLLIElement>(null);
   useEffect(() => {
     activeRef.current?.scrollIntoView?.({ block: "nearest" });
@@ -18,6 +29,25 @@ export function SourcesPanel({ sources, activeId }: { sources: SourceItem[]; act
     return <p className="text-sm text-muted-foreground">Nguồn trích dẫn của câu trả lời sẽ hiện ở đây.</p>;
 
   return (
+    <div className="space-y-3">
+    {steps && steps.length > 0 && (
+      <Collapsible className="rounded-md border border-border bg-card text-sm">
+        <CollapsibleTrigger className={cn("group flex w-full items-center justify-between rounded-md px-3 py-2 font-medium", focusRing)}>
+          Cách tìm
+          <ChevronDown aria-hidden className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" />
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <ol className="space-y-2 border-t border-border px-3 py-2">
+            {steps.map((st, i) => (
+              <li key={i} className="space-y-0.5">
+                <span className="text-xs font-semibold text-muted-foreground">{STEP_LABELS[st.step] ?? st.step}</span>
+                <p className="leading-snug">{st.detail}</p>
+              </li>
+            ))}
+          </ol>
+        </CollapsibleContent>
+      </Collapsible>
+    )}
     <ol className="space-y-3">
       {sources.map((s) => {
         const active = s.id === activeId;
@@ -48,5 +78,6 @@ export function SourcesPanel({ sources, activeId }: { sources: SourceItem[]; act
         );
       })}
     </ol>
+    </div>
   );
 }

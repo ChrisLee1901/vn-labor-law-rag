@@ -86,7 +86,9 @@ function ChatSession({ id, initialMessages, onOpen, onNew }: SessionProps) {
   // Nguồn của tin được chọn (mặc định: tin trả lời mới nhất có nguồn).
   const lastWithSources = [...messages].reverse().find((m) => m.role === "assistant" && messageInfo(m).sources.length > 0);
   const selected = messages.find((m) => m.id === selection?.messageId) ?? lastWithSources;
-  const sources = selected ? messageInfo(selected).sources : [];
+  const selectedInfo = selected ? messageInfo(selected) : undefined;
+  const sources = selectedInfo?.sources ?? [];
+  const steps = selectedInfo?.steps;
   const activeSourceId = selected && selection?.messageId === selected.id ? selection.sourceId : undefined;
 
   useEffect(() => {
@@ -228,7 +230,7 @@ function ChatSession({ id, initialMessages, onOpen, onNew }: SessionProps) {
       <aside aria-label="Nguồn trích dẫn" className="hidden lg:block">
         <div className="sticky top-6 space-y-3">
           <h2 className="text-base font-semibold">Nguồn{sources.length > 0 && ` (${sources.length})`}</h2>
-          <SourcesPanel sources={sources} activeId={activeSourceId} />
+          <SourcesPanel sources={sources} activeId={activeSourceId} steps={steps} />
         </div>
       </aside>
 
@@ -238,7 +240,7 @@ function ChatSession({ id, initialMessages, onOpen, onNew }: SessionProps) {
             <SheetTitle>Nguồn ({sources.length})</SheetTitle>
           </SheetHeader>
           <div className="min-h-0 overflow-y-auto px-4 pb-4">
-            <SourcesPanel sources={sources} activeId={activeSourceId} />
+            <SourcesPanel sources={sources} activeId={activeSourceId} steps={steps} />
           </div>
         </SheetContent>
       </Sheet>

@@ -48,6 +48,10 @@ def text_end(id: str) -> dict:
     return {"type": "text-end", "id": id}
 
 
+def data_steps(steps: list[dict]) -> dict:
+    return {"type": "data-steps", "data": {"steps": steps}}
+
+
 def data_status(llm: str, mode: Literal["rag", "offline", "refused"]) -> dict:
     return {"type": "data-status", "data": {"llm": llm, "mode": mode}}
 

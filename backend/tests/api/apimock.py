@@ -53,12 +53,39 @@ class Gateway:
             set()
         )  # {"condense", "embed", "rerank", "stream"}: treo cho tới khi bị hủy
         self.endless = False  # stream không bao giờ kết thúc
+        self.plan_reply: dict | None = None
+        self.grade_reply: dict | None = None
+        self.json_hang: set[str] = set()  # {"plan", "grade"}
+        self.json_bodies: list[dict] = []
         self.probe = None  # callable(name) gọi khi embed / rerank tới gateway
 
     async def _chat(self, request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
         self.chat_bodies.append(body)
         if not body.get("stream"):
+            s = json.dumps(body)
+            kind = (
+                "plan" if "sub_questions" in s else "grade" if "missing" in s else None
+            )
+            if kind:
+                self.json_bodies.append(body)
+                if kind in self.json_hang:
+                    await asyncio.sleep(60)
+                reply = self.plan_reply if kind == "plan" else self.grade_reply
+                if reply is None:
+                    return httpx.Response(500)
+                return httpx.Response(
+                    200,
+                    json={
+                        "choices": [
+                            {
+                                "message": {
+                                    "content": json.dumps(reply, ensure_ascii=False)
+                                }
+                            }
+                        ]
+                    },
+                )
             if "condense" in self.hang:
                 await asyncio.sleep(60)
             if self.condense_fails:

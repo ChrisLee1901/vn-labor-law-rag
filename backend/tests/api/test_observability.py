@@ -7,6 +7,7 @@ import pytest
 from app import ratelimit, tracing
 from app.api.chat import flush_trace
 from app.legal.normalize import question_key
+from app.llm.prompt import PROMPT_VERSION
 from app.pii import redact_pii
 from apimock import QUESTION, Gateway, parse_sse
 from lfsink import LangfuseSink
@@ -63,7 +64,7 @@ def test_online_turn_two_emits_all_six_spans_with_metadata(lf, client):
         assert 0 < spans[name]["start"] <= spans[name]["end"], name
     md = spans["chat"]["metadata"]
     assert md["index_version"] == "1" and md["mode"] == "rag"
-    assert md["prompt_version"] == "answer_v2"
+    assert md["prompt_version"] == PROMPT_VERSION
     assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", md["as_of"])
 
 

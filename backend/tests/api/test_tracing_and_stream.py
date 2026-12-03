@@ -6,6 +6,7 @@ from app import tracing
 from app.api.chat import Plan, close_trace, event_stream
 from app.config import Settings
 from app.llm.gateway import LLMOffline
+from app.llm.prompt import PROMPT_VERSION
 from app.pii import redact_pii
 from app.retrieval.expand import SourceDoc
 from app.tracing import Trace
@@ -103,7 +104,7 @@ def test_trace_records_spans_redacted_input_and_metadata():
         {
             "index_version": 1,
             "mode": "rag",
-            "prompt_version": "answer_v2",
+            "prompt_version": PROMPT_VERSION,
             "as_of": "2026-01-01",
         },
     )
@@ -121,7 +122,7 @@ def test_trace_records_spans_redacted_input_and_metadata():
     assert upd["metadata"] == {
         "index_version": "1",
         "mode": "rag",
-        "prompt_version": "answer_v2",
+        "prompt_version": PROMPT_VERSION,
         "as_of": "2026-01-01",
     }
     assert "0912345678" not in upd["output"]

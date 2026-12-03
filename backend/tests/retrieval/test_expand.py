@@ -1,9 +1,10 @@
 from datetime import date
 
 import pytest
-from app.retrieval.expand import expand
+from app.retrieval.expand import expand, ref_neighbors
 
 AS_OF = date(2026, 6, 1)
+PARENTS = ["LBHXH-2024:D33"]  # has forward cites and a reverse 'details' ref
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -71,6 +72,13 @@ async def test_expand_order_sids_reverse_details_and_cap(aconn):
     assert {d.id for d in out[1:]} == {"LVL-2025:D47", "LVL-2025:D48", "ND158-2025:D5"}
     assert all(d.via_ref for d in out[1:])
     assert len(await expand(["LBHXH-2024:D33"], aconn, 1, AS_OF, max_extra=1)) == 2
+
+
+async def test_ref_neighbors_matches_expand_extras(aconn):
+    docs = await expand(PARENTS, aconn, 1, AS_OF, max_extra=99)
+    want = [d.id for d in docs if d.via_ref]
+    assert len(want) == 3  # forward D47, D48 + reverse ND158 D5
+    assert await ref_neighbors(PARENTS, aconn, 1, AS_OF) == want
 
 
 async def test_expand_parent_not_duplicated_as_extra_and_appendix(aconn):

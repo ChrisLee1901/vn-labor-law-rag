@@ -410,14 +410,14 @@ Bật Kaggle ở đầu giai đoạn này (runbook-kaggle) và chờ `READY`, ba
 Làm theo checklist cuối [runbook-observability.md](runbook-observability.md) ("Kiểm thật lần đầu có LLM online"):
 
 1. `LANGFUSE_*` đã đặt trên Vercel (Giai đoạn G). Hỏi **một cuộc hội thoại hai lượt** (lượt hai mới có `condense`).
-2. Lấy `trace_id` từ part `data-trace` (DevTools, Network, response của `/api/chat`), tìm trên Langfuse: phải thấy **6 span** `condense`, `embed`, `hybrid_search`, `rerank`, `expand`, `llm`; span gốc `chat` có metadata `index_version`, `mode=rag`, `prompt_version=answer_v1`.
+2. Lấy `trace_id` từ part `data-trace` (DevTools, Network, response của `/api/chat`), tìm trên Langfuse: phải thấy các span `embed`, `hybrid_search`, `rerank`, `expand`, `llm` cùng `plan` (planner bật; có thể thêm `grade`, `correct`) hoặc `condense` (planner tắt, từ lượt 2); span gốc `chat` có metadata `index_version`, `mode=rag`, `prompt_version=answer_v3`.
 3. Tắt notebook, hỏi lượt đầu: chỉ còn `chat`, `hybrid_search`, `expand`, `mode=offline`.
 4. Bấm 👍/👎: trace có score `user-feedback` (1 hoặc -1) và comment đã che số điện thoại. Gõ một số điện thoại vào câu hỏi: không thấy nó ở input/output của trace.
 5. `LANGFUSE_PUBLIC_KEY=... LANGFUSE_SECRET_KEY=... LANGFUSE_HOST=... python scripts/latency_report.py --days 1` (đặt biến trong shell, không dán chat): bảng có số liệu, `n` khớp số request vừa hỏi.
 
 Điểm **chưa xác minh** (ghi trong runbook): metadata nằm ở span gốc `chat`, chưa biết có hiện ở khung metadata trace trên UI không; BackgroundTask flush trên Vercel; Langfuse Cloud gói Hobby có cho gọi API `v2/observations` không.
 
-**Gửi lại cho trợ lý** (task 7.1): ảnh chụp trace (che nội dung nếu muốn) thấy đủ 6 span và metadata; ảnh trace offline; ảnh score feedback; bảng `latency_report` (dán markdown, không chứa khóa); ghi rõ mục nào không đạt. Trợ lý tick 7.1.
+**Gửi lại cho trợ lý** (task 7.1): ảnh chụp trace (che nội dung nếu muốn) thấy đủ span và metadata; ảnh trace offline; ảnh score feedback; bảng `latency_report` (dán markdown, không chứa khóa); ghi rõ mục nào không đạt. Trợ lý tick 7.1.
 
 ### H2. Eval trả lời đầy đủ (Task 6.4, `eval-full`)
 

@@ -75,14 +75,41 @@ def test_appendix_header():
 
 def test_structure_and_as_of():
     msgs = build_messages("Câu hỏi?", SRC, [], AS_OF)
-    assert msgs[0]["role"] == "system" and "answer_v2" not in msgs[0]["content"]
-    assert PROMPT_VERSION == "answer_v2"
+    assert msgs[0]["role"] == "system" and PROMPT_VERSION not in msgs[0]["content"]
     assert REFUSAL_TEXT in msgs[0]["content"]
     assert "01/06/2026" not in msgs[0]["content"]
     u = msgs[-1]["content"]
     assert "01/06/2026" in u and u.index("<nguon>") < u.index("</nguon>") < u.index(
         "Câu hỏi?"
     )
+
+
+def test_sub_questions_block_only_when_two_or_more():
+    s = [doc(1)]
+    many = build_messages("q", s, [], AS_OF, sub_questions=["ý <a>", "ý b"])[-1][
+        "content"
+    ]
+    one = build_messages("q", s, [], AS_OF, sub_questions=["ý a"])[-1]["content"]
+    assert "Các ý cần trả lời:\n1. ý ‹a›\n2. ý b" in many
+    assert "Các ý cần trả lời" not in one
+    assert one == build_messages("q", s, [], AS_OF)[-1]["content"]
+    assert many.index("Các ý cần trả lời") < many.index("Câu hỏi:")
+
+
+def test_sub_questions_count_in_budget():
+    big = [doc(i, i, content="x" * 600) for i in range(1, 6)]
+    kw = {"max_context_chars": len(_SYSTEM) + 1500}
+    plain = build_messages("q", big, [], AS_OF, **kw)[-1]["content"]
+    subs = ["z" * 300, "z" * 300]
+    with_subs = build_messages("q", big, [], AS_OF, sub_questions=subs, **kw)[-1][
+        "content"
+    ]
+    assert with_subs.count("[S") < plain.count("[S")
+
+
+def test_prompt_version_v3():
+    assert PROMPT_VERSION == "answer_v3"
+    assert "Các ý cần trả lời" in build_messages("q", [doc(1)], [], AS_OF)[0]["content"]
 
 
 def test_history_capped_to_last_6():

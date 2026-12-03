@@ -73,11 +73,18 @@ Production đã chạy: https://vn-labor-law-rag.vercel.app (`/api/health` trả
 
 - Cải thiện trên dev rồi chạy test một lần: precision 0,615 -> 0,707, recall 0,570 -> 0,867, numeric_match 0,471 -> 0,765, refusal_accuracy 0,763 -> 0,987; injection 1,0 -> 0,75 (q037 lọt). Xem `eval/results/ABLATION.md`.
 - Thay đổi: `answer_v2.md`, guard chống injection (`backend/app/llm/guard.py`), tắt chặn từ chối bằng điểm rerank (`refusal_tau` = 0, migration `20261202000100`, đã áp lên Supabase thật).
-- Chưa làm: A/B model, ablation breadcrumb, đo +1-hop refs, cải thiện multi_hop và FTS. Câu trả lời dựng sẵn sinh bằng v1; có thể sinh lại bằng v2.
+- Chưa làm: A/B model, ablation breadcrumb, đo +1-hop refs, cải thiện multi_hop và FTS. Câu trả lời dựng sẵn sinh bằng v1; chưa sinh lại (prompt hiện tại là `answer_v3`).
 
 ## Cập nhật 2026-12-02 (production và giao diện)
 
 - Deploy production chạy qua CD sau khi sửa điều kiện `!cancelled()` (PR #11) và `supabase db push --linked` (PR #10). `NEXT_PUBLIC_SITE_URL` từng bị lặp `https://`, đã sửa; `docs.spec` xanh trên production.
 - PR #12: mascot Cú Luật, animation, template chuyển trang.
 - Đã xóa file spike (endpoint, workflow, script, test). Workflow `keepalive` chạy tay thành công.
-- Chưa làm: A/B model, canned answers sinh lại bằng answer_v2, Langfuse/Upstash, branch protection.
+- Chưa làm: A/B model, canned answers sinh lại bằng prompt hiện tại (`answer_v3`), Langfuse/Upstash, branch protection.
+
+## Modular RAG Phase 1
+
+- Đã làm: planner (tách câu hỏi thành các ý + truy vấn pháp lý), truy hồi nhiều truy vấn gộp một pool, grader + 1 vòng correct (tìm lại hoặc theo `legal_refs`), prompt `answer_v3` trả lời từng ý, part `data-steps` và khối "Cách tìm" trên UI.
+- Mặc định: `PLANNER_ENABLED=true`, `CORRECT_MAX_ROUNDS=1`. Offline không đổi.
+- Phase 2 sẽ đo: eval có/không planner và correct trên split test (chưa có số liệu).
+- Khuyến nghị: đặt `PLANNER_ENABLED=0` trong env production cho tới khi có kết quả eval Phase 2.

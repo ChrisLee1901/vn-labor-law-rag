@@ -28,6 +28,16 @@ function chunks(kind: MockKind): Chunk[] {
       return [
         start,
         { type: "data-status", data: { llm: "online", mode: "rag" } },
+        {
+          type: "data-steps",
+          data: {
+            steps: [
+              { step: "plan", detail: "Tách thành 2 ý: mức lương tối thiểu; thời gian thử việc" },
+              { step: "search", detail: "Tìm 'mức lương tối thiểu vùng I' (6 đoạn)" },
+              { step: "follow_refs", detail: "Theo dẫn chiếu từ Điều 25 BLLĐ" },
+            ],
+          },
+        },
         S1,
         S2,
         ...text(

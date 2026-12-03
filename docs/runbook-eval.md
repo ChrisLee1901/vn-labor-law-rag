@@ -16,7 +16,7 @@ Cần Kaggle bật (LLM online). Tắt notebook ngay sau khi xong ([runbook-kagg
 
 ## Chạy qua GitHub Actions (production)
 
-Workflow `eval-full` (Actions, Run workflow): điền `model_label` (vd `Qwen3-8B-Q5_K_M`), `base_url` tùy chọn (mặc định biến repository `PROD_URL`). Bước đầu gọi `/api/health` và dừng nếu `llm != "online"`. Kết quả thành artifact và PR tự động; xem [ci.md](ci.md) (mục eval-full) về việc `ci-ok` không tự chạy trên PR đó.
+Workflow `eval-full` (Actions, Run workflow): điền `model_label` (vd `Qwen3-8B-Q5_K_M`), `base_url` tùy chọn (mặc định biến repository `PROD_URL`). Bước đầu gọi `/api/health` và dừng nếu `llm != "online"`. `eval-full` đo theo env của backend đích (`PLANNER_ENABLED`, `CORRECT_MAX_ROUNDS`), nên kết quả khi bật planner không so sánh được với các file `answers_*` trước đó; ghi lại cấu hình của lượt chạy. Kết quả thành artifact và PR tự động; xem [ci.md](ci.md) (mục eval-full) về việc `ci-ok` không tự chạy trên PR đó.
 
 ## Chạy tay trên máy bạn
 

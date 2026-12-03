@@ -42,6 +42,15 @@ export interface TraceData {
   trace_id: string;
 }
 
+/** data-steps: các bước truy hồi (chỉ khi planner chạy). */
+export interface StepItem {
+  step: string; // plan | search | check | follow_refs | retry
+  detail: string;
+}
+export interface StepsData {
+  steps: StepItem[];
+}
+
 /** data-citation-warning: id nguồn không hợp lệ / lệch nội dung. */
 export interface CitationWarningData {
   invalid: string[];

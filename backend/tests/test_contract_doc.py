@@ -18,7 +18,7 @@ ENDPOINTS = {
     ("GET", "/api/cron/keepalive"),
 }
 ORDER = (
-    "start → data-status → source-url* → text-start → text-delta* → text-end → "
+    "start → data-status → (data-steps)? → source-url* → text-start → text-delta* → text-end → "
     "(data-citation-warning)? → data-trace → finish → [DONE]"
 )
 
