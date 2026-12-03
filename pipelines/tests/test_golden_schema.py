@@ -9,6 +9,7 @@ from rag_pipelines.eval.golden_schema import (
     load_golden,
     syllable_jaccard,
     validate_set,
+    validate_v2,
 )
 
 IDS = {"X:D1", "X:D2", "X:D3:K1"}
@@ -118,3 +119,33 @@ _V1 = Path(__file__).parents[2] / "eval/golden/v1.jsonl"
 @pytest.mark.skipif(not _V1.exists(), reason="golden set not generated yet")
 def test_golden_valid():
     assert validate_set(load_golden(_V1)) == []
+
+
+def _v2item(i, q, gold=("X:D1",), t="multi_hop", split="test"):
+    return GoldItem(
+        f"m{i:03d}", q, "a", list(gold), t, "2026-12-03", split, "trich dan"
+    )
+
+
+def test_v2_total_error():
+    assert any("total 0 != 60" in e for e in validate_v2([], [], ids=frozenset(IDS)))
+
+
+def test_v2_duplicate_with_v1_and_unknown_gold():
+    v1 = [_v2item(1, "Cau hoi A?")]
+    v1[0].id = "q001"
+    errs = validate_v2(
+        [_v2item(1, "cau hoi a"), _v2item(2, "khac", gold=("Z:D9",))],
+        v1,
+        ids=frozenset(IDS),
+    )
+    assert any("duplicate" in e and "m001" in e for e in errs)
+    assert any("unknown gold id Z:D9" in e for e in errs)
+
+
+_V2 = Path(__file__).parents[2] / "eval/golden/v2.jsonl"
+
+
+@pytest.mark.skipif(not _V2.exists(), reason="golden v2 not generated yet")
+def test_v2_file_is_valid():
+    assert validate_v2(load_golden(_V2), load_golden(_V1)) == []

@@ -10,6 +10,7 @@ from pathlib import Path
 
 import yaml
 from app.legal.ids import make_appendix_id, make_id
+from app.legal.normalize import question_key
 
 from rag_pipelines.extract import extract_text
 from rag_pipelines.structure import Article, parse_appendices, parse_document
@@ -155,4 +156,33 @@ def validate_set(items: list[GoldItem], ids=None) -> list[str]:
         d = sum(i.type == t and i.split == "dev" for i in items)
         if abs(d - k / 3) > 1:
             errs.append(f"stratification {t}: dev {d} of {k} (want ~{k / 3:.1f} ±1)")
+    return errs
+
+
+V2_TYPES = {"multi_hop": (13, 27), "compare": (7, 13)}  # type -> (dev, test)
+
+
+def validate_v2(items: list[GoldItem], v1: list[GoldItem], ids=None) -> list[str]:
+    """Golden v2 (multi_hop/compare). Không dùng validate_set: quota của nó là của v1."""
+    ids = valid_ids() if ids is None else ids
+    errs: list[str] = []
+    seen = {question_key(i.question) for i in v1}
+    for it in items:
+        if not re.fullmatch(r"m\d{3}", it.id):
+            errs.append(f"{it.id}: id must match ^m + 3 digits")
+        errs += [f"{it.id}: unknown gold id {g}" for g in it.gold if g not in ids]
+        if (j := syllable_jaccard(it.question, it.source_quote)) > MAX_JACCARD:
+            errs.append(f"{it.id}: jaccard {j:.2f} > {MAX_JACCARD}")
+        if (k := question_key(it.question)) in seen:
+            errs.append(f"{it.id}: duplicate question")
+        seen.add(k)
+    want = {
+        (t, s): n for t, ns in V2_TYPES.items() for s, n in zip(("dev", "test"), ns)
+    }
+    got = {key: sum((i.type, i.split) == key for i in items) for key in want}
+    if len(items) != 60:
+        errs.append(f"total {len(items)} != 60")
+    for key, n in want.items():
+        if got[key] != n:
+            errs.append(f"{key[0]}/{key[1]} {got[key]} != {n}")
     return errs
