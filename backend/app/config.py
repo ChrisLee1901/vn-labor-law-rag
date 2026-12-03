@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     LLM_API_KEY: str = ""
     CRON_SECRET: str | None = None
     EXPAND_MAX_EXTRA: int = 4  # số đoạn tối đa mở rộng theo tham chiếu 1 bước; 0 = tắt (dùng khi đo ablation)
+    PLANNER_ENABLED: bool = True  # False = bỏ planner/grader, giữ luồng condense + một truy vấn (dùng khi đo ablation)
+    CORRECT_MAX_ROUNDS: int = 1  # số vòng grader + sửa lỗi tối đa; 0 = tắt grader
     LANGFUSE_PUBLIC_KEY: str | None = None
     LANGFUSE_SECRET_KEY: str | None = None
     LANGFUSE_HOST: str | None = None
@@ -31,6 +33,9 @@ CHAT_BUDGET_S = 100.0  # tổng thời gian một request chat
 CONDENSE_TIMEOUT_S = 8.0
 PLAN_TIMEOUT_S = 10.0
 GRADE_TIMEOUT_S = 10.0
+PREFLIGHT_BUDGET_S = (
+    45.0  # tính từ đầu build_plan; quá thì bỏ grader/correct để còn thời gian stream
+)
 EMBED_TIMEOUT_S = 8.0
 RERANK_TIMEOUT_S = 8.0
 LANGFUSE_FLUSH_TIMEOUT_S = (

@@ -17,7 +17,13 @@ from starlette.background import BackgroundTask
 
 from app import ratelimit, stream
 from app.api.deps import PooledReader, llm_online, read_json, refusal_tau, today_vn
-from app.config import CHAT_BUDGET_S, CONDENSE_TIMEOUT_S, Settings, get_settings
+from app.config import (
+    CHAT_BUDGET_S,
+    CONDENSE_TIMEOUT_S,
+    PREFLIGHT_BUDGET_S,
+    Settings,
+    get_settings,
+)
 from app.db import active_index_version
 from app.legal.dates import extract_as_of, extract_as_ofs
 from app.legal.ids import is_appendix_id
@@ -25,9 +31,12 @@ from app.legal.normalize import nfc, question_key
 from app.llm.guard import INJECTION_TEXT, strip_injection
 from app.llm.citations import REFUSAL_TEXT, check_citations, should_refuse
 from app.llm.gateway import Gateway
+from app.llm.grader import grade
+from app.llm.planner import QueryPlan, make_plan
 from app.llm.prompt import PROMPT_VERSION, build_messages, condense_messages
+from app.retrieval.correct import correct
 from app.retrieval.expand import SourceDoc, expand
-from app.retrieval.multi import merge_slots
+from app.retrieval.multi import merge_slots, retrieve_many, rrf_merge
 from app.retrieval.search import MAX_QUERY_CHARS, retrieve
 from app.tracing import Trace, run_bounded
 
@@ -59,6 +68,7 @@ class Plan:
     messages: list[dict] | None = None
     docs: list[SourceDoc] = field(default_factory=list)
     meta: dict = field(default_factory=dict)
+    steps: list[dict] = field(default_factory=list)  # {"step", "detail"}
 
 
 def _text(m: dict) -> str:
@@ -157,6 +167,93 @@ async def _canned(conn: AsyncConnection, question: str, llm: str) -> Plan | None
 MAX_AS_OFS = 3
 
 
+async def _modular_candidates(
+    plan: QueryPlan,
+    question: str,
+    as_ofs: list[date],
+    gw: Gateway,
+    conn: Any,
+    iv: int,
+    tau: float,
+    trace: Trace,
+    t0: float,
+    steps: list[dict],
+    meta: dict,
+) -> list[SourceDoc]:
+    """Truy hồi nhiều truy vấn x mốc -> expand -> (n >= 2) grader + một vòng correct. Ghi `steps` / `meta`; [] nghĩa là từ chối."""
+    subs, n = plan.sub_questions, len(plan.sub_questions)
+    queries = (
+        subs if n >= 2 else list(dict.fromkeys([plan.standalone, plan.legal_query]))
+    )
+    lists = await retrieve_many(
+        queries,
+        as_ofs,
+        gw,
+        conn,
+        iv,
+        True,
+        trace=trace,
+        pin_text=question[
+            :MAX_QUERY_CHARS
+        ],  # câu gốc: ID nêu rõ vẫn được ghim dù planner viết lại
+    )
+    steps.append({"step": "search", "detail": f"Tìm theo {len(queries)} truy vấn"})
+    if n >= 2:
+        cands = merge_slots(lists)
+    else:  # lists xếp theo (truy vấn, mốc): mỗi mốc gộp RRF các truy vấn của nó, rồi xen kẽ giữa các mốc
+        cands = merge_slots(
+            [rrf_merge(lists[j :: len(as_ofs)]) for j in range(len(as_ofs))]
+        )
+    if not cands or should_refuse(cands, tau):
+        return []
+    as_of = as_ofs[0]
+    max_extra = get_settings().EXPAND_MAX_EXTRA
+    with trace.span("expand"):
+        docs = await expand(
+            [c.parent_id for c in cands], conn, iv, as_of, max_extra=max_extra
+        )
+    if (
+        n < 2
+        or get_settings().CORRECT_MAX_ROUNDS < 1
+        or not docs
+        or time.monotonic() - t0 >= PREFLIGHT_BUDGET_S
+    ):
+        return docs
+    with trace.span("grade"):
+        g = await grade(gw, subs, docs)
+    if g is None:
+        return docs
+    if not g.missing:
+        steps.append({"step": "check", "detail": "Đủ căn cứ cho mọi ý"})
+        return docs
+    i = g.missing[0]
+    steps.append({"step": "check", "detail": f"Ý {i + 1} chưa có căn cứ"})
+    if time.monotonic() - t0 >= PREFLIGHT_BUDGET_S:
+        return docs
+    parents = [c.parent_id for c in cands]
+    with trace.span("correct"):
+        new, action = await correct(
+            subs[i], g.query, parents, gw, conn, iv, as_of, trace
+        )
+    meta.update(rounds=1, correct_action=action)
+    if new:
+        with trace.span("expand"):
+            docs = await expand(
+                parents + [c.parent_id for c in new],
+                conn,
+                iv,
+                as_of,
+                max_extra=max_extra,
+            )
+        if action == "follow_refs":
+            steps.append(
+                {"step": "follow_refs", "detail": ", ".join(c.parent_id for c in new)}
+            )
+        else:
+            steps.append({"step": "retry", "detail": g.query or subs[i]})
+    return docs
+
+
 async def build_plan(
     request: Request,
     gw: Gateway,
@@ -165,17 +262,40 @@ async def build_plan(
     as_of_req: date | None,
     trace: Trace,
 ) -> Plan:
+    t0 = time.monotonic()
     online = await llm_online(gw)
     llm = "online" if online else "offline"
     today = today_vn()
+    conn = PooledReader(
+        request
+    )  # mượn pool từng câu lệnh: không giữ kết nối khi chờ embed / rerank
+    iv = await active_index_version(conn)  # type: ignore[arg-type]
+    if not (question := strip_injection(question)):  # guard chạy trước planner
+        meta = {
+            "index_version": iv,
+            "as_of": (as_of_req or today).isoformat(),
+            "prompt_version": PROMPT_VERSION,
+            "mode": "refused",
+        }
+        return Plan("refused", llm, text=INJECTION_TEXT, meta=meta)
     as_ofs = (
         [as_of_req] if as_of_req else extract_as_ofs(question[:MAX_QUERY_CHARS], today)
     )
     as_of = as_ofs[0]
-    # shortcut: tối đa 3 mốc và truy hồi tuần tự, nên chậm thêm một vòng embed + rerank mỗi mốc; nâng cấp khi có câu hỏi so sánh > 3 mốc.
+    # shortcut: tối đa 3 mốc, nên mỗi mốc thêm một lượt embed + rerank; nâng cấp khi có câu hỏi so sánh > 3 mốc.
     extra_as_ofs = as_ofs[1:MAX_AS_OFS] if as_of_req is None and as_of != today else []
     search_q = question
-    if online and any(m["role"] == "user" for m in history):  # từ lượt hỏi thứ 2
+    steps: list[dict] = []
+    qplan = None
+    if online and get_settings().PLANNER_ENABLED:
+        with trace.span("plan"):
+            qplan = await make_plan(gw, history, question)
+    if qplan:
+        search_q = qplan.standalone
+        steps.append(
+            {"step": "plan", "detail": f"Tách thành {len(qplan.sub_questions)} ý"}
+        )
+    elif online and any(m["role"] == "user" for m in history):  # từ lượt hỏi thứ 2
         with trace.span("condense"):
             try:
                 async with asyncio.timeout(CONDENSE_TIMEOUT_S):
@@ -195,62 +315,68 @@ async def build_plan(
             if (d := extract_as_of(t[:MAX_QUERY_CHARS], today)) != today:
                 as_of = d
                 break
-    conn = PooledReader(
-        request
-    )  # mượn pool từng câu lệnh: không giữ kết nối khi chờ embed / rerank
-    iv = await active_index_version(conn)  # type: ignore[arg-type]
     meta = {
         "index_version": iv,
         "as_of": as_of.isoformat(),
         "prompt_version": PROMPT_VERSION,
     }
-    if (clean := strip_injection(question)) != question:
-        if not clean:
-            return Plan(
-                "refused", llm, text=INJECTION_TEXT, meta={**meta, "mode": "refused"}
-            )
-        search_q = clean if search_q == question else search_q
-        question = clean
+    if qplan:
+        meta.update(sub_questions=qplan.sub_questions, rounds=0, correct_action=None)
     if not online and (canned := await _canned(conn, question, llm)):  # type: ignore[arg-type]
         canned.meta = {**meta, "mode": "offline", "canned": True}
         return canned
     tau = await refusal_tau(conn)  # type: ignore[arg-type]
-    cands = await retrieve(
-        search_q[:MAX_QUERY_CHARS],
-        as_of,
-        gw,
-        conn,  # type: ignore[arg-type]
-        iv,
-        online,
-        trace=trace,
-        pin_text=question[:MAX_QUERY_CHARS],
-    )
-    if extra_as_ofs:  # câu hỏi nêu nhiều mốc ("năm 2026 và năm 2027"): mỗi mốc phải thấy văn bản hiệu lực của nó
-        per_date = [cands]
-        for d in extra_as_ofs:
-            per_date.append(
-                await retrieve(
-                    search_q[:MAX_QUERY_CHARS],
-                    d,
-                    gw,
+    docs: list[SourceDoc] = []
+    if qplan:
+        docs = await _modular_candidates(
+            qplan,
+            question,
+            [as_of, *extra_as_ofs],
+            gw,
+            conn,
+            iv,
+            tau,
+            trace,
+            t0,
+            steps,
+            meta,
+        )
+    else:
+        cands = await retrieve(
+            search_q[:MAX_QUERY_CHARS],
+            as_of,
+            gw,
+            conn,  # type: ignore[arg-type]
+            iv,
+            online,
+            trace=trace,
+            pin_text=question[:MAX_QUERY_CHARS],
+        )
+        if extra_as_ofs:  # câu hỏi nêu nhiều mốc ("năm 2026 và năm 2027"): mỗi mốc phải thấy văn bản hiệu lực của nó
+            per_date = [cands]
+            for d in extra_as_ofs:
+                per_date.append(
+                    await retrieve(
+                        search_q[:MAX_QUERY_CHARS],
+                        d,
+                        gw,
+                        conn,  # type: ignore[arg-type]
+                        iv,
+                        online,
+                        trace=trace,
+                        pin_text=question[:MAX_QUERY_CHARS],
+                    )
+                )
+            cands = merge_slots(per_date)
+        if cands and not should_refuse(cands, tau):
+            with trace.span("expand"):
+                docs = await expand(
+                    [c.parent_id for c in cands],
                     conn,  # type: ignore[arg-type]
                     iv,
-                    online,
-                    trace=trace,
-                    pin_text=question[:MAX_QUERY_CHARS],
+                    as_of,
+                    max_extra=get_settings().EXPAND_MAX_EXTRA if online else 0,
                 )
-            )
-        cands = merge_slots(per_date)
-    docs: list[SourceDoc] = []
-    if cands and not should_refuse(cands, tau):
-        with trace.span("expand"):
-            docs = await expand(
-                [c.parent_id for c in cands],
-                conn,  # type: ignore[arg-type]
-                iv,
-                as_of,
-                max_extra=get_settings().EXPAND_MAX_EXTRA if online else 0,
-            )
     if not docs:
         return Plan("refused", llm, text=REFUSAL_TEXT, meta={**meta, "mode": "refused"})
     sources = _source_parts(docs)
@@ -268,9 +394,16 @@ async def build_plan(
         "rag",
         llm,
         sources,
-        messages=build_messages(question, docs, history, as_of),
+        messages=build_messages(
+            question,
+            docs,
+            history,
+            as_of,
+            sub_questions=qplan.sub_questions if qplan else None,
+        ),
         docs=docs,
         meta={**meta, "mode": "rag"},
+        steps=steps,
     )
 
 
