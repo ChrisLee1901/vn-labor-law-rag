@@ -64,6 +64,40 @@ Breadcrumb (`[văn bản] Điều | Khoản`) cải thiện rõ ở dense (+0,2 
 
 Chênh lệch giữa 4 và 0 nằm trong nhiễu giữa hai lần chạy cùng cấu hình (precision lệch khoảng 0,12). Kết luận: chưa đo được lợi ích của 1-hop với n=40 và LLM không tất định; giữ mặc định 4 vì chi phí thấp. Muốn kết luận chắc cần nhiều câu hơn hoặc nhiều lần lặp.
 
+## Phase 0 (2026-12-04)
+
+Đo lại trên bộ golden v1+v2 (dev n=52 câu truy hồi / 60 câu trả lời; test n=104 / 120), index v1, Qwen3-8B Q5_K_M, nhiệt độ 0, backend chạy local.
+
+### Trọng số FTS (retrieval, Điều cha, dev gộp v1+v2)
+
+Chi tiết từng bảng: `retrieval_fts_dev.md` (dev), `retrieval_fts_test.md` (test).
+
+| Cấu hình | hit@1 | recall@5 |
+|---|---|---|
+| `dense_rerank` (weight 0) | 0,7115 (37/52) | 0,856 |
+| `hybrid_rerank` weight 0,1 | 0,7115 (37/52) | 0,856 |
+| `hybrid_rerank` weight 1 (hiện tại) | 0,7308 (38/52) | 0,885 |
+
+Chọn `FTS_WEIGHT` = 1,0 (giữ nguyên, không sửa `search.py`): hit@1 và recall@5 đều cao nhất. Biên độ chỉ là 1 câu trên 52 ở dev, nên đây là "không có lý do đổi", không phải bằng chứng FTS giúp ích. Test (chạy một lần, cấu hình chọn trùng cấu hình cũ): v1 n=64 hit@1 0,688 / recall@5 0,953 / mrr@10 0,819; v2 n=40 hit@1 0,800 / recall@5 0,838 / mrr@10 0,883.
+
+### Baseline trả lời, nhiệt độ 0 (test, n=120, 0 lỗi)
+
+File: `answers_baseline_t0_test_2026-12-04.json`. Tổng: citation_precision 0,731, citation_recall 0,808, context_recall 0,962, generation_recall 0,830.
+
+| Loại | n | citation_precision | citation_recall | context_recall | generation_recall |
+|---|---|---|---|---|---|
+| multi_hop | 39 | 0,743 | 0,705 | 0,897 | 0,763 |
+| compare | 21 | 0,710 | 0,786 | 1,000 | 0,786 |
+| single | 28 | 0,676 | 0,893 | 1,000 | 0,893 |
+
+### Nhiễu giữa hai lần chạy (dev, nhiệt độ 0, r1 so với r2)
+
+Chi tiết: `compare_baseline_t0_dev_r1_vs_r2.md`. citation_recall chung 0,808 so với 0,817 (Δ +0,010, CI95 [-0,029, +0,058]); citation_precision 0,848 so với 0,828 (Δ -0,020); context_recall giống hệt (0,971). Δ citation_recall nhỏ hơn 0,05 nên không cần cảnh báo `-np 2`. Theo loại (n nhỏ) multi_hop citation_recall lệch -0,026 và single +0,071, vẫn trong nhiễu.
+
+### Kết luận
+
+Lỗi multi_hop chủ yếu do sinh chứ không phải truy hồi: context_recall đạt 0,897 nhưng generation_recall chỉ 0,763 (citation_recall 0,705), tức mất thêm khoảng 0,13 ở bước model chọn Điều để trích, trong khi truy hồi chỉ bỏ sót khoảng 0,10.
+
 ## Chưa làm
 
 A/B model (Qwen3.5-9B, Vi-Qwen2-7B-RAG): cần đổi model trong notebook Kaggle.
