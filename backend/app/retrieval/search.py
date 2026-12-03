@@ -20,7 +20,7 @@ CANDIDATES = 40
 MAX_QUERY_CHARS = 2000  # trần đầu vào cho regex ref (an toàn độ phức tạp / lạm dụng)
 EMBED_DIM = 1024
 MAX_RERANK_CHARS = 8000  # giới hạn của gateway /v1/rerank
-FTS_WEIGHT = 1.0  # trọng số nhánh FTS trong hybrid_search (nhánh vector luôn 1); Task 7 đặt giá trị cuối
+FTS_WEIGHT = 1.0  # trọng số nhánh FTS trong hybrid_search (nhánh vector luôn 1); Task 7 chốt 1.0 (dev hit@1 .7308 vs .7115, xem eval/results/ABLATION.md)
 
 
 @dataclass
