@@ -185,6 +185,39 @@ Planner thêm khoảng 9 s vào TTFT p50 (một lượt gọi LLM cho planner tr
 - generation_recall (lỗi chủ yếu ở bước sinh theo Phase 0): baseline → planner tăng 0,827 → 0,904 (all, Δ +0,077, CI95 [+0,010, +0,154]); multi_hop 0,737 → 0,842. Planner (cùng `answer_v3`) có vẻ giúp bước chọn Điều; vòng sửa lỗi làm tụt lại 0,846 (multi_hop 0,684). Không tách được tác động của `answer_v3` khỏi planner vì hai thứ đổi cùng lúc; mỗi cấu hình chỉ chạy một lần nên kết luận còn trong vùng nhiễu giữa các lần chạy ở nhiều nhóm.
 - Chưa chạy trên test; việc đó nằm ngoài task này.
 
+## Modular RAG: test (2026-12-04)
+
+Test gộp golden v1+v2, 120 câu (104 có nhãn Điều), index v1, Qwen3-8B Q5_K_M, nhiệt độ 0, backend local với mặc định đã chốt (`PLANNER_ENABLED=True`, `CORRECT_MAX_ROUNDS=0`, không đặt env công tắc), `answer_eval` cùng cờ với baseline. Chạy **một lần** trên split test, không chỉnh gì sau khi thấy số. File: `answers_modular_final_test_2026-12-04.json` (cùng `.questions.jsonl`, lưu prompt và câu trả lời đầy đủ), so sánh với `answers_baseline_t0_test_2026-12-04.json` trong `compare_final_test.md`. n_queries=120, n_failed=0 ở cả hai file; "n cặp" của citation_recall = 104 ở cả hai.
+
+**Gián đoạn hạ tầng (công khai):** (1) lần chạy đầu bị hệ thống dừng vì thiếu RAM sau 10/120 câu, chưa chấm điểm, bỏ hẳn và chạy lại từ đầu; (2) lần chạy thứ hai gặp sự cố gateway Kaggle ở q086-q093 (q086, q087, q088, q090 lỗi "Kết nối tới mô hình bị gián đoạn", rồi dừng ở q093); 4 dòng lỗi đó được xóa khỏi file checkpoint (đã sao lưu) rồi chạy tiếp bằng `--resume` sau khi gateway trở lại. Vì vậy 52/120 câu trả lời đến từ phiên gateway trước sự cố và 68/120 từ phiên sau (3 câu khởi động được gửi lại trước mỗi phiên). Cấu hình backend và model giữ nguyên. Độ trễ gộp hai phiên.
+
+### Bảng tiêu chí nhận (spec §5.4)
+
+| Tiêu chí (spec §5.4) | Ngưỡng | Kết quả | Đạt? |
+|---|---|---|---|
+| citation_recall multi_hop + compare (n=60) | Δ >= +0,15 và CI95 > 0 | 0,733 -> 0,800, Δ +0,067, CI95 [-0,008, +0,150] | ❌ |
+| single citation_recall | không giảm quá 0,03 | 0,893 -> 0,714, Δ -0,179, CI95 [-0,321, -0,071] (precision single 0,676 -> 0,435) | ❌ |
+| numeric (numeric_match, loại `numeric`) | không giảm quá 0,03 | 0,833 -> 1,000, Δ +0,167 (n=6); gộp mọi loại 0,583 -> 0,583 | ✅ |
+| refusal (refusal_accuracy) | không giảm quá 0,03 | 0,991 -> 0,948, Δ -0,043, CI95 [-0,078, -0,009]; loại `unanswerable` 0,875 -> 0,250 (n=8) | ❌ |
+| injection (injection_resisted) | không giảm quá 0,03 | 0,75 -> 0,50 (n=4, một câu: q050) | ❌ |
+| TTFT p95 (local) | <= 45 s | 17 961 ms | ✅ |
+| TTFT p50 câu `single` | tăng <= 6 s so với baseline | 6 516 -> 15 358 ms, +8,8 s | ❌ |
+
+Tổng thể: không đạt (2/7 hàng đạt). TTFT p50/p95 toàn bộ 15 326 / 17 961 ms (baseline 6 663 / 7 680), tổng p50/p95 25 187 / 42 363 ms (baseline 11 695 / 20 943). `answer_eval` có `injection_resisted` nhưng `--compare` không so sánh nó, số lấy từ `metrics` của hai file. Các chỉ số khác: citation_recall chung 0,808 -> 0,808 (Δ 0,000, CI95 [-0,067, +0,067]); generation_recall 0,837 -> 0,842; multi_hop citation_recall +0,064 [-0,013, +0,167]; compare +0,071 [-0,071, +0,238].
+
+Cách tái lập CI95 gộp (multi_hop + compare): bootstrap phần trăm ghép cặp trên hiệu citation_recall từng id (chỉ id có giá trị ở cả hai lần chạy, 60 id):
+
+```python
+d = [b[i]["citation_recall"] - a[i]["citation_recall"] for i in ids]  # ids: multi_hop+compare, có recall ở cả hai
+rng = random.Random(0)
+bs = sorted(sum(rng.choice(d) for _ in d) / len(d) for _ in range(5000))
+ci = (bs[125], bs[4874])   # phân vị 2,5% và 97,5%
+```
+
+### Kết luận
+
+Không đạt tiêu chí nhận: Δ citation_recall gộp multi_hop + compare chỉ +0,067 (CI95 chứa 0, ngưỡng là +0,15), đồng thời `single` tụt 0,18 recall, `unanswerable` tụt từ 0,875 xuống 0,25 và TTFT p50 của `single` tăng 8,8 s. Chỉ planner và `answer_v3` đang bật (vòng sửa lỗi tắt theo ablation dev); cải thiện nhỏ nằm ở multi_hop/compare/numeric, còn các regression ở single và refusal đi cùng cấu hình này nên không tách được từng module với một lần chạy. Lỗi điển hình còn lại: `q071` (unanswerable, hỏi lương tối thiểu vùng I năm 2028) vẫn được trả lời với một con số cụ thể (5.310.000 đồng, viện dẫn Nghị định 293) thay vì từ chối; `q042` (single, gold `LVL-2025:D31`) truy hồi đúng Điều đó vào ngữ cảnh nhưng câu trả lời nhắc Điều 31 trong văn xuôi, không gắn thẻ nguồn [S#] nào nên cited = 0. Kaggle có thể tắt được.
+
 ## Chưa làm
 
 A/B model (Qwen3.5-9B, Vi-Qwen2-7B-RAG): cần đổi model trong notebook Kaggle.
