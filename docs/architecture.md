@@ -50,15 +50,52 @@ flowchart TD
     G --> P["Planner (1 lời gọi LLM, JSON, timeout 10 s)<br/>standalone, legal_query, 1-3 sub_questions"]
     P --> R["retrieve_many: mỗi sub_question x mỗi mốc ngày (regex)<br/>hybrid_search RRF k=50, 40 ứng viên, rerank"]
     R --> M["merge giữ chỗ: mỗi sub_question >= 1 Điều cha trong top 6"]
-    M --> C{">= 2 sub_questions<br/>và CORRECT_MAX_ROUNDS >= 1?"}
-    C -- không --> X["expand 1-hop theo legal_refs (tối đa 4 đoạn)"]
+    M --> RF{"điểm rerank cao nhất < ngưỡng?"}
+    RF -- có --> REF[từ chối, không gọi LLM]
+    RF -- không --> X["expand 1-hop theo legal_refs (tối đa 4 đoạn)"]
+    X --> C{"cổng: >= 2 sub_questions, CORRECT_MAX_ROUNDS >= 1,<br/>docs không rỗng, còn trong PREFLIGHT_BUDGET_S (45 s)?"}
+    C -- không --> A
     C -- có --> GR["Grader (1 lời gọi LLM): ý nào chưa có nguồn?"]
-    GR -- đủ --> X
-    GR -- thiếu --> CO["correct (tối đa 1 vòng): hàng xóm legal_refs,<br/>hoặc tìm lại bằng query của grader"]
-    CO --> X
-    X --> A["answer_v3 (trả lời từng ý, thẻ [S#])"]
+    GR -- đủ, hoặc lỗi --> A
+    GR -- thiếu ý, còn ngân sách --> CO["correct (tối đa 1 vòng): hàng xóm legal_refs,<br/>hoặc tìm lại bằng query của grader"]
+    CO --> X2["expand lại với Điều mới"]
+    X2 --> A
+    A["answer_v3 (trả lời từng ý, thẻ [S#])"]
     A --> V["kiểm tra [S#] hợp lệ và số Điều khớp tiêu đề nguồn"]
     V --> S["stream: source-url, data-steps, text-delta, data-status"]
+```
+
+Các bước gọi hạ tầng (embed, DB, gateway) khi đường tuyến tính, tức `PLANNER_ENABLED=0` hoặc planner lỗi (sơ đồ trình tự cũ, vẫn đúng). Khi planner bật thì có thêm lời gọi planner trước bước embed, truy hồi lặp theo từng ý, và nhánh grader/correct ở sơ đồ trên:
+
+```mermaid
+sequenceDiagram
+    actor U as Người dùng
+    participant W as Next.js
+    participant A as FastAPI
+    participant D as Supabase
+    participant G as Gateway Kaggle
+    participant L as llama-server
+
+    U->>W: câu hỏi
+    W->>A: POST /api/chat
+    A->>A: chuẩn hóa NFC, trích số hiệu / Điều / Khoản, dựng tsquery
+    A->>G: embed câu hỏi
+    G-->>A: vector 1024 chiều
+    A->>D: hybrid_search (RRF k=50, 40 ứng viên, lọc hiệu lực theo ngày hỏi)
+    D-->>A: đoạn ứng viên
+    A->>G: rerank
+    G-->>A: điểm, giữ 6 Điều cha
+    A->>D: mở rộng 1 bước theo legal_refs (tối đa 4 đoạn)
+    alt điểm rerank cao nhất dưới ngưỡng
+        A-->>W: từ chối, không gọi LLM
+    else đủ căn cứ
+        A->>G: chat completions kèm nguồn [S1..Sn]
+        G->>L: proxy SSE
+        L-->>A: token (stream)
+        A->>A: kiểm tra [S#] hợp lệ và số Điều khớp tiêu đề nguồn
+        A-->>W: stream (source-url, text-delta, data-status)
+    end
+    W-->>U: câu trả lời kèm trích dẫn
 ```
 
 Công tắc và mặc định:

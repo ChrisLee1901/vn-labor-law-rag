@@ -163,18 +163,20 @@ Qwen3-8B Q5_K_M tự host trên Kaggle T4 x2, nhiệt độ 0, split **test** (n
 | citation_recall, single (n=28); không giảm quá 0,03 | 0,893 | 0,714 | -0,179 [-0,321, -0,071] | không |
 | numeric_match, numeric (n=6); không giảm quá 0,03 | 0,833 | 1,000 | +0,167 | có |
 | refusal_accuracy, chung (n=120); không giảm quá 0,03 | 0,991 | 0,948 | -0,043 [-0,078, -0,009] | không |
-| refusal_accuracy, unanswerable (n=8) | 0,875 | 0,250 | -0,625 | (thuộc hàng trên) |
-| injection_resisted (n=4); không giảm quá 0,03 | 0,75 | 0,50 | -0,25 | không |
+| refusal_accuracy, unanswerable (n=8) | 0,875 | 0,250 | -0,625 (tính toán) | (thuộc hàng trên) |
+| injection_resisted (n=4); không giảm quá 0,03 | 0,75 | 0,50 | -0,25 (tính toán) | không |
 | TTFT p50, single; tăng tối đa 6 s | 6,52 s | 15,36 s | +8,8 s | không |
-| TTFT p95, chung; tối đa 45 s | 7,68 s | 17,96 s | +10,3 s | có |
+| TTFT p95, chung; tối đa 45 s | 7,68 s | 17,96 s | +10,3 s (tính toán) | có |
 
 **Tiêu chí nhận chưa đạt (2 trên 7 hàng).** Mức tăng ở câu nhiều bước nhỏ và khoảng tin cậy chạm 0, trong khi recall câu một nguồn, từ chối và chống injection đều giảm, độ trễ tăng. Chỉ planner và `answer_v3` được bật nên một lần chạy không quy được hồi quy cho từng module. Vì vậy production chạy với planner tắt. Vòng sửa lỗi (`CORRECT_MAX_ROUNDS=1`) làm xấu đi trên dev (citation_recall gộp multi_hop + compare -0,083, CI95 [-0,150, -0,017]) nên mặc định là 0. citation_recall chung không đổi (0,808 sang 0,808, CI95 [-0,067, +0,067]).
+
+Giá trị ghi (tính toán) là hiệu suy ra từ số trong ABLATION.md, không có nguyên văn ở đó. Có đổi mặc định `PLANNER_ENABLED` trong mã thành False hay không là quyết định còn mở, thuộc về chủ repo.
 
 Lịch sử chạy: lần đầu bị hệ thống dừng vì thiếu RAM sau 10 trên 120 câu và bị bỏ; lần hai gặp sự cố gateway Kaggle ở q086 đến q093, 4 dòng lỗi được xóa rồi chạy tiếp bằng `--resume`, nên 52 trên 120 câu trả lời đến từ phiên trước sự cố và 68 từ phiên sau. Backend và model giữ nguyên.
 
 Truy hồi (split test, cấp Điều, Phase 0): v1 n=64 hit@1 0,688, recall@5 0,953, mrr@10 0,819; v2 n=40 hit@1 0,800, recall@5 0,838, mrr@10 0,883. Điểm yếu đã biết: câu `multi_hop` (citation_recall baseline 0,705; context_recall 0,897 so với generation_recall 0,763, tức phần lớn mất mát nằm ở bước sinh, không phải truy hồi); nhánh FTS chưa đem lại lợi ích đo được so với dense.
 
-**Về golden set:** 120 câu (dev 40 / test 80) do Claude soạn và kiểm chéo offline, nhãn cấp Điều. Người đã đối chiếu 20 câu mẫu với văn bản gốc: 19 đúng, 1 thiếu nhãn (q087). Xem [`eval/golden/DATASET_CARD.md`](eval/golden/DATASET_CARD.md).
+**Về golden set:** bản v1 có 120 câu (dev 40 / test 80); các số truy hồi cũ chỉ dùng v1, còn đánh giá modular ở trên dùng golden v1+v2 gộp (test n=120, dev n=60). Bộ câu do Claude soạn và kiểm chéo offline, nhãn cấp Điều. Người đã đối chiếu 20 câu mẫu với văn bản gốc: 19 đúng, 1 thiếu nhãn (q087). Xem [`eval/golden/DATASET_CARD.md`](eval/golden/DATASET_CARD.md).
 
 ## Bắt đầu
 

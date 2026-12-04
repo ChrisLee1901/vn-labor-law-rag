@@ -13,7 +13,7 @@ Production đã chạy: https://vn-labor-law-rag.vercel.app (`/api/health` trả
 | Frontend (Next 16) | Chat, Văn bản, Giới thiệu, e2e Playwright, trang lỗi tiếng Việt | xong, 111 test |
 | Kaggle | gateway bảo mật, notebook serve (vòng giữ phiên giới hạn 2 giờ), notebook build llama.cpp, spike SSE/ngrok, `scripts/smoke_llm.py` | **chạy live xong, 3 spike ĐẠT** (xem mục 3) |
 | CI/CD | `ci.yml` + `ci-ok`, gate eval retrieval, `deploy.yml`, `eval-full.yml`, `keepalive.yml`, spike-deploy, Dependabot | CI xanh trên PR #1; deploy chưa chạy thật |
-| Eval | golden 120 câu (dev 40 / test 80), harness retrieval + answer, build-eval cho trang Giới thiệu | code xong, chưa có số liệu thật (`eval.json` = pending) |
+| Eval | golden 120 câu (dev 40 / test 80), harness retrieval + answer, build-eval cho trang Giới thiệu | code xong; `eval.json` vẫn pending. Số đo mới nhất (golden v1+v2) nằm ở `eval/results/ABLATION.md` |
 | Review toàn nhánh | 4 reviewer chia theo khu vực + 1 lượt sửa + 1 lượt re-review + sửa 2 lỗi as_of | xong |
 | Repo / hạ tầng | repo GitHub public, PR #1; project Vercel đã tạo và link; Supabase project (org riêng) tạo ở Sydney; ngrok dev domain có sẵn; `VERCEL_TOKEN` trong GitHub Secrets; `DATABASE_URL` (Production + Preview) trong Vercel env | xong |
 
@@ -63,8 +63,8 @@ Production đã chạy: https://vn-labor-law-rag.vercel.app (`/api/health` trả
 ## Cập nhật 2026-12-02: ingest thật, eval thật
 
 - Supabase thật: 5 migration + `refusal_tau` đã áp; ingest index v1 (8 văn bản, 2496 chunk, `chunks` 26,3 MB). `eval/index`, `eval/cache`, `eval/baselines/main.json` đã commit.
-- Retrieval (test, n=64): dense hit@1 0,719; hybrid 0,312 (FTS kéo xuống); hybrid_rerank 0,688, recall@5 0,953.
-- Answer eval (test, n=80, Qwen3-8B Q5_K_M): citation_precision 0,615, recall 0,570, numeric_match 0,471, refusal_accuracy 0,763, injection 1,0; `multi_hop` yếu nhất (recall 0,08). Chi tiết `eval/results/answers_summary.md`.
+- (Lịch sử 2026-12-02, golden v1; số hiện hành xem `eval/results/ABLATION.md`) Retrieval (test, n=64): dense hit@1 0,719; hybrid 0,312 (FTS kéo xuống); hybrid_rerank 0,688, recall@5 0,953.
+- (Lịch sử 2026-12-02, golden v1 test n=80, đã bị thay bởi baseline n=120 trong ABLATION.md) Answer eval (test, n=80, Qwen3-8B Q5_K_M): citation_precision 0,615, recall 0,570, numeric_match 0,471, refusal_accuracy 0,763, injection 1,0; `multi_hop` yếu nhất (recall 0,08). Chi tiết `eval/results/answers_summary.md`.
 - Preview Vercel: Services + `--prebuilt` chạy được; e2e `docs`/`offline` đỏ cho tới khi preview đọc được index (DB giờ đã có dữ liệu, chạy lại là biết).
 - 16 câu trả lời dựng sẵn đã lưu. τ từ chối chỉnh 0,35 -> 0,001 trên dev.
 - Còn lại: ablation + A/B model (7.2), cải thiện multi_hop và nhánh FTS, spec offline/docs trên preview, video demo (người), Langfuse thật, deploy production (stage G), README có số liệu.

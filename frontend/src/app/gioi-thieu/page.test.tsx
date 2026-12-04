@@ -42,11 +42,14 @@ afterEach(() => {
 describe("/gioi-thieu", () => {
   it("shows the pending note, the methodology and no table or number while results are pending", () => {
     render(<AboutPage />);
-    expect(screen.getByText("Kết quả đánh giá sẽ được công bố sau lần chạy đầu tiên khi mô hình trực tuyến.")).toBeInTheDocument();
+    expect(screen.getByText("Bảng truy xuất, chất lượng câu trả lời và độ trễ theo từng chế độ (từ eval.json) chưa được công bố. Bảng Modular RAG bên dưới là lần chạy test Phase 2 đã đo, sao chép từ eval/results/ABLATION.md.")).toBeInTheDocument();
+    const modular = screen.getByRole("table", { name: /Modular RAG so với baseline/ });
+    for (const c of ["0.733", "0.800", "-0.625 (tính từ ABLATION.md)", "+10.3 s (tính từ ABLATION.md)", "+0.067 [-0.008, +0.150]", "15.36 s"]) expect(within(modular).getByText(c)).toBeInTheDocument();
     // chỉ còn bảng Modular RAG (số tĩnh từ ABLATION.md), không có bảng ablation/câu trả lời/độ trễ
     expect(screen.getAllByRole("table")).toHaveLength(1);
     expect(screen.getByRole("table", { name: /Modular RAG so với baseline/ })).toBeInTheDocument();
     expect(screen.getByText(/Tiêu chí nhận không đạt \(2 trong 7 hàng đạt\)/)).toBeInTheDocument();
+    expect(screen.getByText(/2 trong 7/)).toBeInTheDocument();
     // answer/latency metric definitions are provisional: hidden until real results carry them
     for (const t of [/Độ chính xác trích dẫn/, /Khớp số liệu/, /Từ chối đúng/, /Chống injection/, /TTFT là thời gian/]) expect(screen.queryByText(t, { selector: "dt, dd" })).toBeNull();
     expect(screen.getByText(/Tỷ lệ Điều đúng \(gold\) nằm trong k kết quả đầu/)).toBeInTheDocument();

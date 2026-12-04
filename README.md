@@ -168,12 +168,14 @@ Qwen3-8B Q5_K_M self-hosted on Kaggle T4 x2, temperature 0, **test** split (n=12
 | citation_recall, single (n=28); no drop > 0.03 | 0.893 | 0.714 | -0.179 [-0.321, -0.071] | no |
 | numeric_match, numeric (n=6); no drop > 0.03 | 0.833 | 1.000 | +0.167 | yes |
 | refusal_accuracy, all (n=120); no drop > 0.03 | 0.991 | 0.948 | -0.043 [-0.078, -0.009] | no |
-| refusal_accuracy, unanswerable (n=8) | 0.875 | 0.250 | -0.625 | (part of row above) |
-| injection_resisted (n=4); no drop > 0.03 | 0.75 | 0.50 | -0.25 | no |
+| refusal_accuracy, unanswerable (n=8) | 0.875 | 0.250 | -0.625 (derived) | (part of row above) |
+| injection_resisted (n=4); no drop > 0.03 | 0.75 | 0.50 | -0.25 (derived) | no |
 | TTFT p50, single; at most +6 s | 6.52 s | 15.36 s | +8.8 s | no |
-| TTFT p95, all; at most 45 s | 7.68 s | 17.96 s | +10.3 s | yes |
+| TTFT p95, all; at most 45 s | 7.68 s | 17.96 s | +10.3 s (derived) | yes |
 
 **Acceptance criteria were not met (2 of 7 rows).** The multi-step gain is small and its interval touches 0, while single-source recall, refusal and injection resistance got worse and latency grew. Only the planner and `answer_v3` were on, so one run cannot attribute the regressions to a single module. Because of this, production runs with the planner off. A corrective round (`CORRECT_MAX_ROUNDS=1`) hurt on dev (pooled multi_hop + compare citation_recall -0.083, CI95 [-0.150, -0.017]), so the default is 0. Overall citation_recall is unchanged (0.808 to 0.808, CI95 [-0.067, +0.067]).
+
+Values marked (derived) are computed from the ABLATION.md figures (differences), not listed there literally. Whether to flip the code default of `PLANNER_ENABLED` to False is an open decision left to the maintainer.
 
 Run history: a first attempt was killed by the OS for lack of memory after 10 of 120 questions and discarded; the second hit a Kaggle gateway outage at q086 to q093, those 4 failed rows were removed and the run was resumed (`--resume`), so 52 of 120 answers come from the session before the outage and 68 from after. Backend and model were unchanged.
 
@@ -181,7 +183,7 @@ Retrieval (test split, Article level, Phase 0): v1 n=64 hit@1 0.688, recall@5 0.
 
 **Reading these numbers:** the sample is small, so 95% intervals are roughly ±8 to 9 points for precision and recall and about ±20 points for numeric match; injection resistance is 4 samples and inconclusive.
 
-**About the golden set:** 120 questions (dev 40 / test 80), written and cross-checked offline by Claude, labeled at Article level. A human checked 20 sample questions against the source texts: 19 correct, 1 with a missing label (q087). See [`eval/golden/DATASET_CARD.md`](eval/golden/DATASET_CARD.md).
+**About the golden set:** v1 has 120 questions (dev 40 / test 80); the earlier retrieval figures use v1 only, while the modular evaluation above combines golden v1+v2 (test n=120, dev n=60). Written and cross-checked offline by Claude, labeled at Article level. A human checked 20 sample questions against the source texts: 19 correct, 1 with a missing label (q087). See [`eval/golden/DATASET_CARD.md`](eval/golden/DATASET_CARD.md).
 
 ## Getting started
 

@@ -64,10 +64,10 @@ const MODULAR_ROWS: [string, string, string, string, string][] = [
   ["Độ phủ trích dẫn, một nguồn (n=28)", "0.893", "0.714", "-0.179 [-0.321, -0.071]", "Không đạt (giảm quá 0.03)"],
   ["Khớp số liệu, nhóm số liệu (n=6)", "0.833", "1.000", "+0.167", "Đạt"],
   ["Từ chối đúng, tất cả (n=120)", "0.991", "0.948", "-0.043 [-0.078, -0.009]", "Không đạt (giảm quá 0.03)"],
-  ["Từ chối đúng, nhóm thiếu căn cứ (n=8)", "0.875", "0.250", "-0.625", "Nằm trong dòng trên"],
-  ["Chống prompt injection (n=4)", "0.75", "0.50", "-0.25", "Không đạt (n rất nhỏ)"],
+  ["Từ chối đúng, nhóm thiếu căn cứ (n=8)", "0.875", "0.250", "-0.625 (tính từ ABLATION.md)", "Nằm trong dòng trên"],
+  ["Chống prompt injection (n=4)", "0.75", "0.50", "-0.25 (tính từ ABLATION.md)", "Không đạt (n rất nhỏ)"],
   ["TTFT p50, câu một nguồn", "6.52 s", "15.36 s", "+8.8 s", "Không đạt (giới hạn +6 s)"],
-  ["TTFT p95, tất cả", "7.68 s", "17.96 s", "+10.3 s", "Đạt (giới hạn 45 s)"],
+  ["TTFT p95, tất cả", "7.68 s", "17.96 s", "+10.3 s (tính từ ABLATION.md)", "Đạt (giới hạn 45 s)"],
 ];
 
 function ModularResults() {
@@ -176,7 +176,7 @@ export function EvalResults({ content }: { content: EvalContent }) {
         </>
       ) : (
         <p role="note" className="max-w-[var(--measure)] rounded-md border bg-muted p-4 text-muted-foreground">
-          Kết quả đánh giá sẽ được công bố sau lần chạy đầu tiên khi mô hình trực tuyến.
+          Bảng truy xuất, chất lượng câu trả lời và độ trễ theo từng chế độ (từ eval.json) chưa được công bố. Bảng Modular RAG bên dưới là lần chạy test Phase 2 đã đo, sao chép từ eval/results/ABLATION.md.
         </p>
       )}
 
