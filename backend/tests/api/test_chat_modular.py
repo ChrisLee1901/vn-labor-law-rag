@@ -28,6 +28,9 @@ TWO = {
 def modular(env, seeded):
     """Bật planner; thêm Điều ND158-2025:D5 (có chunk, chưa có cạnh legal_refs) và ghi lại Plan của từng request."""
     env.setenv("PLANNER_ENABLED", "1")
+    env.setenv(
+        "CORRECT_MAX_ROUNDS", "1"
+    )  # mặc định config là 0 sau ablation dev; các test này kiểm vòng sửa lỗi
     seeded.execute(
         "insert into legal_docs(code, number, title, doc_type, effective_from, status) values "
         "('ND158-2025','158/2025/NĐ-CP','Bảo hiểm','nghi_dinh','2021-01-01','con_hieu_luc')"

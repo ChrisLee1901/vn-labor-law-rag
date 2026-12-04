@@ -85,6 +85,6 @@ Production đã chạy: https://vn-labor-law-rag.vercel.app (`/api/health` trả
 ## Modular RAG Phase 1
 
 - Đã làm: planner (tách câu hỏi thành các ý + truy vấn pháp lý), truy hồi nhiều truy vấn gộp một pool, grader + 1 vòng correct (tìm lại hoặc theo `legal_refs`), prompt `answer_v3` trả lời từng ý, part `data-steps` và khối "Cách tìm" trên UI.
-- Mặc định: `PLANNER_ENABLED=true`, `CORRECT_MAX_ROUNDS=1`. Offline không đổi.
+- Mặc định: `PLANNER_ENABLED=true`, `CORRECT_MAX_ROUNDS=1` (sau ablation dev đổi thành `CORRECT_MAX_ROUNDS=0`, xem eval/results/ABLATION.md). Offline không đổi.
 - Phase 2 sẽ đo: eval có/không planner và correct trên split test (chưa có số liệu).
 - Khuyến nghị: đặt `PLANNER_ENABLED=0` trong env production cho tới khi có kết quả eval Phase 2.
