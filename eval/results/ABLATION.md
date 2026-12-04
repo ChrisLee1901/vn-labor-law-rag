@@ -98,6 +98,93 @@ Chi tiết: `compare_baseline_t0_dev_r1_vs_r2.md`. citation_recall chung 0,808 s
 
 Lỗi multi_hop chủ yếu do sinh chứ không phải truy hồi: context_recall đạt 0,897 nhưng generation_recall chỉ 0,763 (citation_recall 0,705), tức mất thêm khoảng 0,13 ở bước model chọn Điều để trích, trong khi truy hồi chỉ bỏ sót khoảng 0,10.
 
+## Modular RAG: dev (2026-12-04)
+
+Dev gộp golden v1+v2, 60 câu (52 có nhãn Điều), index v1, Qwen3-8B Q5_K_M, nhiệt độ 0, backend local, `answer_eval` cùng cờ với baseline. 0 câu lỗi, 0 câu rơi về offline ở cả ba cấu hình (59 `rag` + 1 `refused`). Mỗi cấu hình chạy một lần, nên chênh lệch nhỏ hơn nhiễu giữa hai lần chạy (xem Phase 0) không đáng tin. Baseline = `answers_baseline_t0_dev_r1` (`PLANNER_ENABLED=0`); planner = `PLANNER_ENABLED=1 CORRECT_MAX_ROUNDS=0`; full = `PLANNER_ENABLED=1 CORRECT_MAX_ROUNDS=1`. File: `answers_modular_{planner,full}_dev_2026-12-04.json`, so sánh cặp: `compare_baseline_vs_planner_dev.md`, `compare_planner_vs_full_dev.md`, `compare_baseline_vs_full_dev.md`.
+
+### Chỉ số theo nhóm
+
+| Nhóm (n) | Chỉ số | baseline | planner | full |
+|---|---|---|---|---|
+| all (60) | citation_precision | 0,757 | 0,697 | 0,671 |
+| all (60) | citation_recall | 0,808 | 0,885 | 0,837 |
+| all (60) | context_recall | 0,971 | 0,981 | 0,990 |
+| all (60) | generation_recall | 0,827 | 0,904 | 0,846 |
+| all (60) | numeric_match | 0,750 | 0,750 | 0,750 |
+| all (60) | refusal_accuracy | 0,966 | 1,000 | 1,000 |
+| single (14) | citation_precision | 0,786 | 0,520 | 0,520 |
+| single (14) | citation_recall | 0,786 | 0,929 | 0,929 |
+| single (14) | context_recall | 1,000 | 1,000 | 1,000 |
+| single (14) | generation_recall | 0,786 | 0,929 | 0,929 |
+| single (14) | numeric_match | - | - | - |
+| single (14) | refusal_accuracy | 1,000 | 1,000 | 1,000 |
+| multi_hop (19) | citation_precision | 0,722 | 0,732 | 0,694 |
+| multi_hop (19) | citation_recall | 0,684 | 0,789 | 0,658 |
+| multi_hop (19) | context_recall | 0,921 | 0,947 | 0,974 |
+| multi_hop (19) | generation_recall | 0,737 | 0,842 | 0,684 |
+| multi_hop (19) | numeric_match | 0,500 | 0,500 | 0,500 |
+| multi_hop (19) | refusal_accuracy | 0,947 | 1,000 | 1,000 |
+| compare (11) | citation_precision | 0,688 | 0,733 | 0,733 |
+| compare (11) | citation_recall | 0,909 | 0,909 | 0,909 |
+| compare (11) | context_recall | 1,000 | 1,000 | 1,000 |
+| compare (11) | generation_recall | 0,909 | 0,909 | 0,909 |
+| compare (11) | numeric_match | 1,000 | 1,000 | 1,000 |
+| compare (11) | refusal_accuracy | 1,000 | 1,000 | 1,000 |
+
+Ghi chú: `all` lấy từ `metrics` của file (mẫu số từng chỉ số khác nhau, xem `denominators`); các nhóm lấy từ `per_type`. Số câu có nhãn Điều: single 14, multi_hop 19, compare 11.
+
+### Δ citation_recall và các chỉ số khác (CI95 bootstrap ghép cặp, từ file `compare_*`)
+
+| Cặp | Chỉ số | Nhóm | Δ | CI95 |
+|---|---|---|---|---|
+| baseline → planner | citation_recall | all | +0,077 | [+0,000, +0,163] |
+| baseline → planner | citation_recall | single | +0,143 | [+0,000, +0,357] |
+| baseline → planner | citation_recall | multi_hop | +0,105 | [-0,053, +0,289] |
+| baseline → planner | citation_recall | compare | +0,000 | [+0,000, +0,000] |
+| baseline → planner | generation_recall | all | +0,077 | [+0,010, +0,154] |
+| baseline → planner | generation_recall | multi_hop | +0,105 | [-0,026, +0,263] |
+| baseline → planner | citation_precision | all | -0,010 | [-0,093, +0,082] |
+| baseline → planner | citation_precision | single | -0,122 | [-0,353, +0,154] |
+| planner → full | citation_recall | all | -0,048 | [-0,087, -0,010] |
+| planner → full | citation_recall | single | +0,000 | [+0,000, +0,000] |
+| planner → full | citation_recall | multi_hop | -0,132 | [-0,237, -0,026] |
+| planner → full | citation_recall | compare | +0,000 | [+0,000, +0,000] |
+| planner → full | generation_recall | all | -0,058 | [-0,096, -0,019] |
+| planner → full | generation_recall | multi_hop | -0,158 | [-0,263, -0,053] |
+| planner → full | citation_precision | all | -0,019 | [-0,059, +0,017] |
+| baseline → full | citation_recall | all | +0,029 | [-0,048, +0,115] |
+| baseline → full | citation_recall | multi_hop | -0,026 | [-0,184, +0,158] |
+| baseline → full | generation_recall | all | +0,019 | [-0,067, +0,106] |
+
+Các cột `n cặp` trong file `compare_*` là số câu có chỉ số đó (citation_recall 52, trong tổng 60 câu ghép theo id).
+
+Gộp (multi_hop + compare, 30 câu) cho quy tắc chốt mặc định; CI95 do tôi bootstrap ghép cặp riêng (seed 0, 5000 lần), không có trong file `compare_*`:
+
+| Cặp | citation_recall trước | sau | Δ | CI95 |
+|---|---|---|---|---|
+| baseline → planner | 0,767 | 0,833 | +0,067 | [-0,033, +0,183] |
+| planner → full | 0,833 | 0,750 | -0,083 | [-0,150, -0,017] |
+| baseline → full | 0,767 | 0,750 | -0,017 | [-0,117, +0,100] |
+
+### Độ trễ (ms, 60 câu)
+
+| Cấu hình | TTFT p50 | TTFT p95 | Tổng p50 | Tổng p95 |
+|---|---|---|---|---|
+| baseline | 6390 | 7244 | 12073 | 17109 |
+| planner | 15145 | 17348 | 25220 | 42069 |
+| full | 19386 | 23275 | 29618 | 50627 |
+
+Planner thêm khoảng 9 s vào TTFT p50 (một lượt gọi LLM cho planner trước khi sinh); vòng sửa lỗi thêm khoảng 4 s nữa. Cả hai vẫn dưới ngưỡng 45 s ở p95 (TTFT). Lượt chạy planner không có khởi động đúng nghĩa (3 câu khởi động bị 422 do lỗi mã hóa curl của tôi, nên gateway chỉ được làm nóng bằng 1 câu gửi tay), lượt full có 3 câu khởi động thật; độ trễ planner có thể bị đẩy lên nhẹ ở vài câu đầu, p50 thì không đáng kể. Độ trễ local so với baseline chạy cùng đường mạng.
+
+`correct_action` (`follow_refs`/`search`/`none`): không có trong file kết quả của `answer_eval` (không ghi trace meta), nên bỏ qua.
+
+### Quyết định mặc định
+
+- `PLANNER_ENABLED` giữ `True`: Δ citation_recall (multi_hop + compare) baseline → planner = +0,067 (0,767 → 0,833, CI95 gộp [-0,033, +0,183] chứa 0; multi_hop riêng [-0,053, +0,289] cũng chứa 0) > 0, và `single` không giảm mà tăng +0,143 (citation_recall; precision single giảm -0,122 nhưng quy tắc dùng recall). Áp quy tắc theo đúng chữ: đạt. Cảnh báo: bằng chứng yếu, CI gộp chứa 0 và n=30; precision single giảm 0,12 trong khi n=13.
+- `CORRECT_MAX_ROUNDS` đặt `0`: planner → full có Δ citation_recall (multi_hop + compare) = -0,083 (0,833 → 0,750, CI95 gộp [-0,150, -0,017]), không > 0 (multi_hop riêng -0,132, CI95 [-0,237, -0,026]). TTFT p95 full = 23 275 ms ≤ 45 s, nhưng điều kiện đầu đã loại.
+- generation_recall (lỗi chủ yếu ở bước sinh theo Phase 0): baseline → planner tăng 0,827 → 0,904 (all, Δ +0,077, CI95 [+0,010, +0,154]); multi_hop 0,737 → 0,842. Planner (cùng `answer_v3`) có vẻ giúp bước chọn Điều; vòng sửa lỗi làm tụt lại 0,846 (multi_hop 0,684). Không tách được tác động của `answer_v3` khỏi planner vì hai thứ đổi cùng lúc; mỗi cấu hình chỉ chạy một lần nên kết luận còn trong vùng nhiễu giữa các lần chạy ở nhiều nhóm.
+- Chưa chạy trên test; việc đó nằm ngoài task này.
+
 ## Chưa làm
 
 A/B model (Qwen3.5-9B, Vi-Qwen2-7B-RAG): cần đổi model trong notebook Kaggle.
