@@ -522,11 +522,18 @@ def run(
     delay_s: float,
     sleep: Callable[[float], None] = time.sleep,
     now: Callable[[], float] = time.perf_counter,
+    done: dict[str, dict] | None = None,
+    on_item: Callable[[GoldItem, StreamResult, dict], None] | None = None,
 ) -> list[dict]:
-    rows, streak = [], 0
+    """`done`: id -> row đã chạy ở lượt trước (resume), giữ nguyên, không gọi lại. `on_item`: gọi ngay sau mỗi câu mới."""
+    rows, streak, fresh = [], 0, 0
     for n, it in enumerate(items):
-        if n and delay_s:
+        if done and it.id in done:
+            rows.append(done[it.id])
+            continue
+        if fresh and delay_s:
             sleep(delay_s)
+        fresh += 1
         r = ask(client, base_url, it, sleep=sleep, now=now)
         if r.ok and (r.mode == "offline" or r.llm != "online"):
             raise Aborted(
@@ -538,11 +545,63 @@ def run(
                 f"{streak} câu liên tiếp lỗi (câu cuối {it.id}: {r.error}): backend có vẻ đang hỏng"
             )
         rows.append(score_item(it, r))
+        if on_item:
+            on_item(it, r, rows[-1])
         print(
             f"[{n + 1}/{len(items)}] {it.id} {it.type} {rows[-1]['status']}",
             file=sys.stderr,
         )
     return rows
+
+
+def append_checkpoint(path: Path, head: dict, it: GoldItem, r: StreamResult, row: dict):
+    """Một dòng/câu, fsync ngay: bị kill giữa chừng chỉ mất câu đang chạy. Câu `failed` cũng là kết quả đã ghi (resume không chạy lại)."""
+    rec = {
+        **head,
+        "id": it.id,
+        "question": it.question,
+        "answer_full": r.text,
+        "row": row,
+    }
+    with path.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def load_checkpoint(path: Path, head: dict, valid_ids: set[str]) -> dict[str, dict]:
+    """id -> row. Dòng cuối hỏng (bị kill khi đang ghi) bị bỏ và file được cắt gọn; dòng hỏng ở giữa, hoặc không khớp lượt chạy, là lỗi."""
+    raw = path.read_text(encoding="utf-8").split("\n")
+    if raw and raw[-1] == "":
+        raw.pop()
+    recs, torn = [], False
+    for i, ln in enumerate(raw):
+        try:
+            rec = json.loads(ln)
+            assert isinstance(rec, dict) and isinstance(rec["row"], dict)
+        except (ValueError, KeyError, AssertionError):
+            if i == len(raw) - 1:
+                torn = True
+                break
+            raise ValueError(f"{path.name} dòng {i + 1} hỏng (không phải dòng cuối)")
+        for k, v in head.items():
+            if rec.get(k) != v:
+                raise ValueError(
+                    f"{path.name} dòng {i + 1}: {k}={rec.get(k)!r}, lượt này là {v!r}"
+                )
+        if rec["row"].get("id") != rec.get("id") or rec["id"] not in valid_ids:
+            raise ValueError(
+                f"{path.name} dòng {i + 1}: id {rec.get('id')!r} không thuộc lượt chạy này"
+            )
+        recs.append(rec)
+    if torn:
+        tmp = path.with_name(path.name + ".tmp")
+        tmp.write_text(
+            "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in recs),
+            encoding="utf-8",
+        )
+        os.replace(tmp, path)
+    return {r["id"]: r["row"] for r in recs}
 
 
 def base_url_kind(url: str) -> str:
@@ -771,6 +830,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", type=Path)
     ap.add_argument("--markdown", type=Path)
     ap.add_argument("--delay-s", type=float, default=DEFAULT_DELAY_S)
+    ap.add_argument(
+        "--resume",
+        action="store_true",
+        help="chạy tiếp từ <out>.partial.jsonl của lượt bị ngắt",
+    )
     a = ap.parse_args(argv)
     if a.compare:
         try:
@@ -816,24 +880,62 @@ def main(argv: list[str] | None = None) -> int:
         f"backend: {base_url_kind(a.base_url)}, {len(items)} câu, delay {a.delay_s}s",
         file=sys.stderr,
     )
+    partial = out.with_name(out.name + ".partial.jsonl")
+    head = {
+        "label": a.label,
+        "split": a.split,
+        "backend": base_url_kind(a.base_url),
+    }
+    done: dict[str, dict] = {}
+    if partial.exists():
+        if not a.resume:
+            print(
+                f"error: đã có {partial}; thêm --resume để chạy tiếp, hoặc xóa file này để chạy lại từ đầu",
+                file=sys.stderr,
+            )
+            return 2
+        try:
+            done = load_checkpoint(partial, head, {g.id for g in items})
+        except ValueError as e:
+            print(f"error: {e}. Không ghi đè.", file=sys.stderr)
+            return 2
+    if a.resume:
+        print(
+            "--resume: ép dùng cùng cấu hình backend (PLANNER_ENABLED, CORRECT_MAX_ROUNDS, model) với lượt đầu"
+            f"; đã có {len(done)}/{len(items)} câu",
+            file=sys.stderr,
+        )
+    out.parent.mkdir(parents=True, exist_ok=True)
     client = httpx.Client(timeout=httpx.Timeout(130.0, connect=10.0))
     try:
-        rows = run(client, a.base_url, items, delay_s=a.delay_s, sleep=time.sleep)
+        rows = run(
+            client,
+            a.base_url,
+            items,
+            delay_s=a.delay_s,
+            sleep=time.sleep,
+            done=done,
+            on_item=lambda it, r, row: append_checkpoint(partial, head, it, r, row),
+        )
         res = build_result(
             rows, label=a.label, day=a.date, base_url=a.base_url, split=a.split
         )
     except Aborted as e:
-        print(f"error: {e}. Không ghi kết quả.", file=sys.stderr)
+        print(
+            f"error: {e}. Không ghi kết quả (các câu đã xong còn trong {partial.name}; chạy lại với --resume).",
+            file=sys.stderr,
+        )
         return 3
     finally:
         client.close()
     check_schema(res)
     md = markdown(res)
     print(md)
-    out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(
         json.dumps(res, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
+    if partial.exists():  # lưu lại câu hỏi + câu trả lời đầy đủ
+        os.replace(partial, out.with_name(out.stem + ".questions.jsonl"))
     if a.markdown:
         a.markdown.parent.mkdir(parents=True, exist_ok=True)
         a.markdown.write_text(md, encoding="utf-8")
