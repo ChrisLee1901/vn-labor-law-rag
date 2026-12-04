@@ -43,9 +43,12 @@ describe("/gioi-thieu", () => {
   it("shows the pending note, the methodology and no table or number while results are pending", () => {
     render(<AboutPage />);
     expect(screen.getByText("Kết quả đánh giá sẽ được công bố sau lần chạy đầu tiên khi mô hình trực tuyến.")).toBeInTheDocument();
-    expect(screen.queryByRole("table")).toBeNull();
+    // chỉ còn bảng Modular RAG (số tĩnh từ ABLATION.md), không có bảng ablation/câu trả lời/độ trễ
+    expect(screen.getAllByRole("table")).toHaveLength(1);
+    expect(screen.getByRole("table", { name: /Modular RAG so với baseline/ })).toBeInTheDocument();
+    expect(screen.getByText(/Tiêu chí nhận không đạt \(2 trong 7 hàng đạt\)/)).toBeInTheDocument();
     // answer/latency metric definitions are provisional: hidden until real results carry them
-    for (const t of [/Độ chính xác trích dẫn/, /Khớp số liệu/, /Từ chối đúng/, /Chống injection/, /TTFT là thời gian/]) expect(screen.queryByText(t)).toBeNull();
+    for (const t of [/Độ chính xác trích dẫn/, /Khớp số liệu/, /Từ chối đúng/, /Chống injection/, /TTFT là thời gian/]) expect(screen.queryByText(t, { selector: "dt, dd" })).toBeNull();
     expect(screen.getByText(/Tỷ lệ Điều đúng \(gold\) nằm trong k kết quả đầu/)).toBeInTheDocument();
     expect(screen.getByText(/Bộ câu hỏi vàng gồm 120 câu/)).toBeInTheDocument();
     expect(screen.getByText(/chưa có người kiểm/i)).toBeInTheDocument();
@@ -97,7 +100,7 @@ describe("/gioi-thieu", () => {
   it("omits the answer and latency blocks when the run had no such data", () => {
     state.value = { status: "ready", retrieval: { n_queries: 68 }, ablation: READY.ablation };
     render(<AboutPage />);
-    expect(screen.getAllByRole("table")).toHaveLength(1);
+    expect(screen.getAllByRole("table")).toHaveLength(2);
     // retrieval-only run: no glossary rows for metrics that were not produced
     expect(screen.getByText(/Tỷ lệ Điều đúng \(gold\) nằm trong k kết quả đầu/)).toBeInTheDocument();
     expect(screen.queryByText(/Độ chính xác trích dẫn/)).toBeNull();

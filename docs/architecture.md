@@ -1,6 +1,6 @@
 # Kiến trúc hệ thống
 
-Nguồn Mermaid của sơ đồ trên trang Giới thiệu. Bản vẽ tay, theo giao diện sáng/tối, nằm ở `frontend/src/components/about/architecture-diagram.tsx`: sửa sơ đồ thì sửa cả hai chỗ. Thiết kế đầy đủ: `docs/superpowers/specs/2026-11-22-vietnamese-legal-rag-design.md`, cách bật Kaggle: `docs/runbook-kaggle.md`.
+Nguồn Mermaid của sơ đồ trên trang Giới thiệu (kể cả khối Planner, Grader/Correct và nhánh có điều kiện). Bản vẽ tay, theo giao diện sáng/tối, nằm ở `frontend/src/components/about/architecture-diagram.tsx`: sửa sơ đồ thì sửa cả hai chỗ. Thiết kế đầy đủ: `docs/superpowers/specs/2026-11-22-vietnamese-legal-rag-design.md`, cách bật Kaggle: `docs/runbook-kaggle.md`.
 
 ## Thành phần
 
@@ -40,37 +40,31 @@ flowchart LR
 - Kết nối DB từ Vercel qua pooler transaction mode (cổng 6543). Gọi gateway có timeout connect 3 s, read 60 s.
 - Re-ingest ghi vào `index_version` mới, chuyển bằng `app_config.active_index_version`.
 
-## Một câu hỏi, chế độ trực tuyến
+## Một câu hỏi, chế độ trực tuyến (Modular RAG)
+
+Luồng theo spec `docs/superpowers/specs/2026-12-03-modular-rag-design.md` §5.3. Quyết định và kết quả đo: [ADR 0008](adr/0008-modular-rag-bounded-corrective-loop.md), `eval/results/ABLATION.md`.
 
 ```mermaid
-sequenceDiagram
-    actor U as Người dùng
-    participant W as Next.js
-    participant A as FastAPI
-    participant D as Supabase
-    participant G as Gateway Kaggle
-    participant L as llama-server
-
-    U->>W: câu hỏi
-    W->>A: POST /api/chat
-    A->>A: chuẩn hóa NFC, trích số hiệu / Điều / Khoản, dựng tsquery
-    A->>G: embed câu hỏi
-    G-->>A: vector 1024 chiều
-    A->>D: hybrid_search (RRF k=50, 40 ứng viên, lọc hiệu lực theo ngày hỏi)
-    D-->>A: đoạn ứng viên
-    A->>G: rerank
-    G-->>A: điểm, giữ 6 Điều cha
-    A->>D: mở rộng 1 bước theo legal_refs (tối đa 4 đoạn)
-    alt điểm rerank cao nhất dưới ngưỡng
-        A-->>W: từ chối, không gọi LLM
-    else đủ căn cứ
-        A->>G: chat completions kèm nguồn [S1..Sn]
-        G->>L: proxy SSE
-        L-->>A: token (stream)
-        A->>A: kiểm tra [S#] hợp lệ và số Điều khớp tiêu đề nguồn
-        A-->>W: stream (source-url, text-delta, data-status)
-    end
-    W-->>U: câu trả lời kèm trích dẫn
+flowchart TD
+    Q[câu hỏi] --> G[guard + chuẩn hóa NFC]
+    G --> P["Planner (1 lời gọi LLM, JSON, timeout 10 s)<br/>standalone, legal_query, 1-3 sub_questions"]
+    P --> R["retrieve_many: mỗi sub_question x mỗi mốc ngày (regex)<br/>hybrid_search RRF k=50, 40 ứng viên, rerank"]
+    R --> M["merge giữ chỗ: mỗi sub_question >= 1 Điều cha trong top 6"]
+    M --> C{">= 2 sub_questions<br/>và CORRECT_MAX_ROUNDS >= 1?"}
+    C -- không --> X["expand 1-hop theo legal_refs (tối đa 4 đoạn)"]
+    C -- có --> GR["Grader (1 lời gọi LLM): ý nào chưa có nguồn?"]
+    GR -- đủ --> X
+    GR -- thiếu --> CO["correct (tối đa 1 vòng): hàng xóm legal_refs,<br/>hoặc tìm lại bằng query của grader"]
+    CO --> X
+    X --> A["answer_v3 (trả lời từng ý, thẻ [S#])"]
+    A --> V["kiểm tra [S#] hợp lệ và số Điều khớp tiêu đề nguồn"]
+    V --> S["stream: source-url, data-steps, text-delta, data-status"]
 ```
 
-Chế độ ngoại tuyến bỏ các bước gọi gateway: chỉ FTS cộng tra cứu ID bằng regex, trả danh sách Điều để đọc, hoặc câu trả lời đã lưu nếu khớp câu mẫu.
+Công tắc và mặc định:
+- Planner: `PLANNER_ENABLED`, mặc định trong mã là `True`. **Production đặt `0`** (planner tắt): pipeline quay về condense + một truy vấn như trước, vì bài test cuối không đạt tiêu chí nhận (recall câu một nguồn, từ chối và injection giảm, TTFT tăng). Pipeline modular là thử nghiệm tự chọn bật.
+- Grader và correct: `CORRECT_MAX_ROUNDS`, mặc định `0` (tắt) sau ablation dev. Nhánh `grade -> correct` trong sơ đồ chỉ chạy khi đặt giá trị >= 1.
+- Timeout và đường lùi: planner timeout 10 s, lỗi hoặc JSON sai thì dùng câu gốc (hoặc condense từ lượt 2). Ngân sách 45 s tính từ đầu `build_plan`; quá thì bỏ grader/correct để còn thời gian stream. Gọi gateway luôn có timeout connect 3 s, read 60 s.
+- Điểm rerank cao nhất dưới ngưỡng thì từ chối, không gọi LLM sinh (như trước).
+
+Chế độ ngoại tuyến không đổi: bỏ mọi bước gọi gateway (planner, embed, rerank, grader, sinh), chỉ FTS cộng tra cứu ID bằng regex, trả danh sách Điều để đọc, hoặc câu trả lời đã lưu nếu khớp câu mẫu.

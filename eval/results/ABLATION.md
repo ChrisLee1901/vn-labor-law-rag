@@ -218,6 +218,8 @@ ci = (bs[125], bs[4874])   # phân vị 2,5% và 97,5%
 
 Không đạt tiêu chí nhận: Δ citation_recall gộp multi_hop + compare chỉ +0,067 (CI95 chứa 0, ngưỡng là +0,15), đồng thời `single` tụt 0,18 recall, `unanswerable` tụt từ 0,875 xuống 0,25 và TTFT p50 của `single` tăng 8,8 s. Chỉ planner và `answer_v3` đang bật (vòng sửa lỗi tắt theo ablation dev); cải thiện nhỏ nằm ở multi_hop/compare/numeric, còn các regression ở single và refusal đi cùng cấu hình này nên không tách được từng module với một lần chạy. Lỗi điển hình còn lại: `q071` (unanswerable, hỏi lương tối thiểu vùng I năm 2028) vẫn được trả lời với một con số cụ thể (5.310.000 đồng, viện dẫn Nghị định 293) thay vì từ chối; `q042` (single, gold `LVL-2025:D31`) truy hồi đúng Điều đó vào ngữ cảnh nhưng câu trả lời nhắc Điều 31 trong văn xuôi, không gắn thẻ nguồn [S#] nào nên cited = 0. Kaggle có thể tắt được.
 
+Quyết định kiến trúc và hệ quả: [`docs/adr/0008-modular-rag-bounded-corrective-loop.md`](../../docs/adr/0008-modular-rag-bounded-corrective-loop.md).
+
 ## Chưa làm
 
 A/B model (Qwen3.5-9B, Vi-Qwen2-7B-RAG): cần đổi model trong notebook Kaggle.

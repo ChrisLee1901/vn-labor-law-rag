@@ -85,6 +85,12 @@ Production đã chạy: https://vn-labor-law-rag.vercel.app (`/api/health` trả
 ## Modular RAG Phase 1
 
 - Đã làm: planner (tách câu hỏi thành các ý + truy vấn pháp lý), truy hồi nhiều truy vấn gộp một pool, grader + 1 vòng correct (tìm lại hoặc theo `legal_refs`), prompt `answer_v3` trả lời từng ý, part `data-steps` và khối "Cách tìm" trên UI.
-- Mặc định: `PLANNER_ENABLED=true`, `CORRECT_MAX_ROUNDS=1` (sau ablation dev đổi thành `CORRECT_MAX_ROUNDS=0`, xem eval/results/ABLATION.md). Offline không đổi.
-- Phase 2 sẽ đo: eval có/không planner và correct trên split test (chưa có số liệu).
-- Khuyến nghị: đặt `PLANNER_ENABLED=0` trong env production cho tới khi có kết quả eval Phase 2.
+- Mặc định trong mã: `PLANNER_ENABLED=true`, `CORRECT_MAX_ROUNDS=0` (đổi từ 1 sau ablation dev, xem eval/results/ABLATION.md). Offline không đổi.
+
+## Cập nhật 2026-12-04 (Modular RAG)
+
+- Phase 0 đo lại baseline nhiệt độ 0 (test n=120): citation_recall 0,808; lỗi multi_hop chủ yếu ở bước sinh (context_recall 0,897 so với generation_recall 0,763).
+- Ablation dev (n=60): planner làm citation_recall gộp multi_hop + compare 0,767 lên 0,833 (CI95 chứa 0, yếu); vòng correct làm tệ đi (Δ -0,083, CI95 [-0,150, -0,017]) nên `CORRECT_MAX_ROUNDS` mặc định 0.
+- Test cuối (chạy một lần, n=120, 0 lỗi): **tiêu chí nhận không đạt, 2/7 hàng**. multi_hop + compare Δ +0,067 (CI95 [-0,008, +0,150], cần >= +0,15); single citation_recall 0,893 xuống 0,714; refusal_accuracy 0,991 xuống 0,948 (unanswerable 0,875 xuống 0,250, n=8); injection 0,75 xuống 0,50 (n=4); TTFT p50 single +8,8 s (giới hạn +6 s). Chỉ numeric và TTFT p95 (17,96 s) đạt. Chi tiết, lịch sử chạy (gián đoạn RAM, sự cố gateway, `--resume`) ở `eval/results/ABLATION.md`; quyết định ở `docs/adr/0008-modular-rag-bounded-corrective-loop.md`.
+- Khuyến nghị hiện tại: production chạy với `PLANNER_ENABLED=0` (đã đặt trên Vercel); pipeline modular là thử nghiệm tự chọn bật. Mặc định trong mã vẫn `PLANNER_ENABLED=True`; có đổi thành False hay không là quyết định của chủ repo (không chỉnh sau khi thấy số test).
+- Đã cập nhật: ADR 0008, `docs/architecture.md`, sơ đồ và bảng kết quả trên trang Giới thiệu, README EN và VI.

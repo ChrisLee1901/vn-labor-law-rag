@@ -58,6 +58,35 @@ const LATENCY_GLOSSARY: [string, string][] = [
   ],
 ];
 
+// Số lấy nguyên từ eval/results/ABLATION.md, mục "Modular RAG: test" (chạy một lần, split test gộp v1+v2, n=120). Sửa ABLATION.md thì sửa cả ở đây.
+const MODULAR_ROWS: [string, string, string, string, string][] = [
+  ["Độ phủ trích dẫn, nhiều bước + so sánh (n=60)", "0.733", "0.800", "+0.067 [-0.008, +0.150]", "Không đạt (cần ≥ +0.15 và CI > 0)"],
+  ["Độ phủ trích dẫn, một nguồn (n=28)", "0.893", "0.714", "-0.179 [-0.321, -0.071]", "Không đạt (giảm quá 0.03)"],
+  ["Khớp số liệu, nhóm số liệu (n=6)", "0.833", "1.000", "+0.167", "Đạt"],
+  ["Từ chối đúng, tất cả (n=120)", "0.991", "0.948", "-0.043 [-0.078, -0.009]", "Không đạt (giảm quá 0.03)"],
+  ["Từ chối đúng, nhóm thiếu căn cứ (n=8)", "0.875", "0.250", "-0.625", "Nằm trong dòng trên"],
+  ["Chống prompt injection (n=4)", "0.75", "0.50", "-0.25", "Không đạt (n rất nhỏ)"],
+  ["TTFT p50, câu một nguồn", "6.52 s", "15.36 s", "+8.8 s", "Không đạt (giới hạn +6 s)"],
+  ["TTFT p95, tất cả", "7.68 s", "17.96 s", "+10.3 s", "Đạt (giới hạn 45 s)"],
+];
+
+function ModularResults() {
+  return (
+    <div className="space-y-2">
+      <Table
+        caption="Modular RAG so với baseline: 120 câu trong split test, chạy một lần, 0 câu lỗi"
+        head={["Chỉ số", "Baseline", "Modular", "Chênh lệch [CI95]", "Tiêu chí nhận"]}
+        rows={MODULAR_ROWS.map(([h, ...cells]) => ({ key: h, header: h, cells }))}
+      />
+      <p className="max-w-[var(--measure)] text-sm text-muted-foreground">
+        Tiêu chí nhận không đạt (2 trong 7 hàng đạt). Cấu hình đo chỉ bật planner và prompt answer_v3 (vòng sửa lỗi tắt sau ablation trên dev), nên không tách được hồi quy theo từng module. CI95 là bootstrap ghép cặp. Cải thiện ở nhóm nhiều
+        bước và so sánh nhỏ và CI chạm 0. Vì vậy production chạy với planner tắt, pipeline modular là bản thử nghiệm chờ cải thiện. Lần chạy có gián đoạn gateway (4 câu chạy lại bằng --resume, 52 trong 120 câu từ phiên trước sự cố); chi tiết ở
+        eval/results/ABLATION.md và docs/adr/0008.
+      </p>
+    </div>
+  );
+}
+
 const f3 = (n: number) => n.toFixed(3);
 const f2s = (n: number) => `${n.toFixed(2)} s`;
 
@@ -150,6 +179,8 @@ export function EvalResults({ content }: { content: EvalContent }) {
           Kết quả đánh giá sẽ được công bố sau lần chạy đầu tiên khi mô hình trực tuyến.
         </p>
       )}
+
+      <ModularResults />
 
       <div className="space-y-2">
         <h3 className="text-base">Phương pháp</h3>
