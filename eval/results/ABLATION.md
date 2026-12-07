@@ -238,8 +238,43 @@ Cổng tắt mặc định (`PLANNER_GATE=0`). Dương = `multi_hop|compare|temp
 | out_of_domain | 2 / 0 | - |
 | unanswerable | 4 / 0 | 24 / 9 |
 
-Recall cổng v1+v2: 28/32 = 0,88 (đạt >= 0,8); v3 (chỉ temporal): 4/4. Âm bị mở cổng: v1+v2 1/26 = 0,04; v3 11/44 = 0,25 (đạt <= 0,3, nhưng 9/24 câu `unanswerable` v3 bị mở vì nêu mốc năm xa). Bước 4b (nhãn thực nghiệm theo Adaptive-RAG) chưa làm được: chưa có kết quả `p3_off_a` và `p3_on_v3` (Task 23), nên cổng chưa có bằng chứng về lợi ích thực nghiệm.
+Recall cổng v1+v2: 28/32 = 0,88 (đạt >= 0,8); v3 (chỉ temporal): 4/4. Âm bị mở cổng: v1+v2 1/26 = 0,04; v3 11/44 = 0,25 (đạt <= 0,3, nhưng 9/24 câu `unanswerable` v3 bị mở vì nêu mốc năm xa). Bước 4b (nhãn thực nghiệm theo Adaptive-RAG, dev v1+v2+v3, 116 câu, `p3_off_a` so với `p3_on_v3`): câu đúng = có đáp án thì không từ chối và `citation_recall` = 1; `unanswerable`/`out_of_domain` thì từ chối; `injection` thì không bị dắt. Nhãn: `simple` = `off_a` đã đúng (86 câu); `planner` = chỉ `on_v3` đúng (1 câu, q017); `neither` = cả hai sai (29 câu, không xác định được chiến lược nào đúng nên loại khỏi mẫu số).
+
+| Nhãn thực nghiệm | needs_planner mở cổng | đóng cổng |
+|---|---|---|
+| simple (86) | 35 | 51 |
+| planner (1) | 0 | 1 |
+| neither (29) | 16 | 13 |
+
+Trên 87 câu có nhãn: recall của cổng với nhãn `planner` = 0/1; 35/86 = 0,41 câu `simple` vẫn bị mở cổng. Số liệu này **không dùng được để biện minh cho cổng**: một câu `planner` duy nhất (q017) nằm trong số 12 câu lệch giữa hai lần chạy cùng cấu hình (nhiễu), và `on_v3` trùng từng chữ với `off_b` (xem mục Phase 3), nên nhãn phản ánh nhiễu chứ không phải lợi ích của planner. Cổng giữ tắt.
 
 ## Quét margin `SUFFICIENCY_MARGIN` (Task 27, dev)
 
-Chờ Task 23 (cần score trên dev). Mặc định giữ 0.0 (tắt); chưa quét, chưa chọn margin.
+Không tính được từ kết quả Task 23: file `answers_p3_*` không có trường `score` ở bất kỳ dòng nào. Điểm rerank chỉ được ghi vào `steps` (bước `search`) ở đường n >= 2, còn đường một truy vấn (mọi câu của lượt đo này) không phát `steps` nào. Muốn có bảng phân phối score (unanswerable so với answerable, số câu trong [tau, tau + m) với m = 0,05 / 0,10 / 0,15 / 0,20) thì phải ghi score của đường một truy vấn vào `steps` hoặc chạy offline `retrieval` trên dev (cần Kaggle cho rerank), việc đó nằm ngoài Task 23. Mặc định giữ 0.0 (tắt); chưa quét, chưa chọn margin.
+
+## Phase 3: ablation tách nguyên nhân (dev v1+v2+v3, n=116, backend local, 2026-12-07)
+
+Bốn lượt, nhiệt độ 0, 0 câu lỗi: `p3_off_a`, `p3_off_b` (`PLANNER_ENABLED=0`, `answer_v2`), `p3_on_v2` (planner bật, `answer_v2`), `p3_on_v3` (planner bật, `answer_v3`). File `compare_p3_{off_a_off_b,off_a_on_v2,on_v2_on_v3,off_a_on_v3}.md`.
+
+Chỉ số gộp (không có Δ nào ngoài nhiễu):
+
+| Cặp | citation_recall Δ [CI95] | citation_precision Δ [CI95] | context_recall Δ | refusal_correct Δ |
+|---|---|---|---|---|
+| off_a → off_b (nhiễu) | +0,000 [-0,039, +0,039] | -0,016 [-0,042, 0,000] | 0 | 0 |
+| off_a → on_v2 (planner) | +0,000 [-0,039, +0,039] | -0,016 [-0,042, 0,000] | 0 | 0 |
+| on_v2 → on_v3 (luật 14) | +0,000 [0,000, 0,000] | +0,000 [0,000, 0,000] | 0 | 0 |
+| off_a → on_v3 | +0,000 [-0,039, +0,039] | -0,016 [-0,042, 0,000] | 0 | 0 |
+
+Theo loại câu (xem các file `compare_p3_*`): không nhóm nào có CI95 loại 0 ở bất kỳ cặp nào ngoài khoảng nhiễu; hai cặp có `off_a` đều bằng đúng cặp nhiễu `off_a → off_b`.
+
+**Chia theo đường (n < 2 và n >= 2): không làm được.** Cột `steps` rỗng ở cả 116 dòng của cả bốn lượt (không có bước "Tách thành N ý" nào, kể cả `p3_on_*`), nên không có câu nào đi đường n >= 2.
+
+**Bất thường quan trọng: cấu hình planner/prompt dường như không có hiệu lực.** Theo từng câu: `context_ids` trùng nhau ở 116/116 câu giữa mọi cặp; câu trả lời `off_b`, `on_v2`, `on_v3` trùng từng ký tự ở 116/116 câu; chỉ `off_a` lệch 12 câu (cùng 12 câu ở mọi cặp, tức là nhiễu của lượt đầu); độ trễ trung vị bốn lượt trong 11,8-11,9 s (gọi planner sẽ cộng thêm một lượt LLM). Luật 14 chỉ kích hoạt khi có khối "Các ý cần trả lời", nên `on_v2 = on_v3` là hệ quả nếu planner không tách được câu nào. Nguyên nhân chưa xác định (biến môi trường không tới tiến trình backend, `make_plan` lỗi âm thầm, hay planner luôn trả < 2 ý): cần kiểm tra bằng tay một câu multi_hop trên backend đang chạy, nhìn bước "plan" trong `steps`.
+
+### Kết luận theo bảng quyết định đặt trước
+
+Hàng áp dụng: **"Không ô nào tách được: nhiễu"**. Mọi Δ nằm trong nhiễu `off_a → off_b` (coi < nhiễu là 0). Không có hồi quy single/refusal ở `off_a → on_v2`, không có hồi quy ở `on_v2 → on_v3`, không có đường n >= 2 để xét. Hệ quả: Task 28 (answer_v4) **bỏ qua**, Task 29 xem dưới, Task 24-27 không làm theo phỏng đoán; dừng và báo người dùng. Lưu ý: kết luận "nhiễu" chỉ có giá trị nếu các ô `on_*` thật sự chạy planner; với bất thường ở trên, đây là kết quả chưa hợp lệ chứ chưa phải bằng chứng planner vô hại.
+
+### Trần cho Task 29 (`p3_on_v3`, multi_hop + compare)
+
+`context_recall < 1` ở 3/30 câu = **0,10** (3 multi_hop, 0 compare; mẫu số là câu có `context_recall`). **0,10 < 0,15**: cổng Task 29 không đạt, bỏ qua Task 29.
