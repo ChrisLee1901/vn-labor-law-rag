@@ -278,12 +278,18 @@ def test_parse_stream_ok_with_sources_warning_and_timing():
     )  # TTFT = text-delta đầu, total = [DONE]
 
 
-def test_parse_stream_ignores_data_steps():
+def test_parse_stream_keeps_steps():
     ls = lines(text="Thử việc 60 ngày [S1].", sources=[("S1", "/van-ban/BLLD#D25")])
-    step = {"step": "plan", "detail": "Tách thành 1 ý"}
-    ls[2:2] = [part({"type": "data-steps", "data": {"steps": [step]}}), ""]
+    steps = [
+        {"step": "plan", "detail": "Tách thành 1 ý"},
+        {"step": "search", "detail": "Tìm theo 2 truy vấn", "score": 0.31},
+    ]
+    ls[2:2] = [part({"type": "data-steps", "data": {"steps": steps}}), ""]
     r = ae.parse_stream(ls, 0, clock(0.1, 1.0))
-    assert r.ok and r.text == "Thử việc 60 ngày [S1]."
+    assert r.ok and r.text == "Thử việc 60 ngày [S1]." and r.steps == steps
+    item = gi("q1", "single")
+    assert ae.score_item(item, r)["steps"] == steps
+    assert ae.score_item(item, ae.StreamResult.failed("x"))["steps"] == []
 
 
 def test_parse_stream_failures_are_not_silent():

@@ -1,7 +1,12 @@
 from datetime import date
 
 from app.llm.citations import REFUSAL_TEXT, check_citations, should_refuse
-from app.llm.prompt import _SYSTEM, PROMPT_VERSION, build_messages, condense_messages
+from app.llm.prompt import (
+    build_messages,
+    condense_messages,
+    prompt_version,
+    system_prompt,
+)
 from app.retrieval.expand import SourceDoc
 from app.retrieval.search import Candidate
 
@@ -75,7 +80,7 @@ def test_appendix_header():
 
 def test_structure_and_as_of():
     msgs = build_messages("Câu hỏi?", SRC, [], AS_OF)
-    assert msgs[0]["role"] == "system" and PROMPT_VERSION not in msgs[0]["content"]
+    assert msgs[0]["role"] == "system" and prompt_version() not in msgs[0]["content"]
     assert REFUSAL_TEXT in msgs[0]["content"]
     assert "01/06/2026" not in msgs[0]["content"]
     u = msgs[-1]["content"]
@@ -98,7 +103,7 @@ def test_sub_questions_block_only_when_two_or_more():
 
 def test_sub_questions_count_in_budget():
     big = [doc(i, i, content="x" * 600) for i in range(1, 6)]
-    kw = {"max_context_chars": len(_SYSTEM) + 1500}
+    kw = {"max_context_chars": len(system_prompt()) + 1500}
     plain = build_messages("q", big, [], AS_OF, **kw)[-1]["content"]
     subs = ["z" * 300, "z" * 300]
     with_subs = build_messages("q", big, [], AS_OF, sub_questions=subs, **kw)[-1][
@@ -108,7 +113,7 @@ def test_sub_questions_count_in_budget():
 
 
 def test_prompt_version_v3():
-    assert PROMPT_VERSION == "answer_v3"
+    assert prompt_version() == "answer_v3"
     assert "Các ý cần trả lời" in build_messages("q", [doc(1)], [], AS_OF)[0]["content"]
 
 
@@ -123,9 +128,9 @@ def test_history_capped_to_last_6():
 
 def test_budget_stops_adding_sources():
     big = [doc(i, i, content="x" * 600) for i in range(1, 6)]
-    u = build_messages("q", big, [], AS_OF, max_context_chars=len(_SYSTEM) + 1500)[-1][
-        "content"
-    ]
+    u = build_messages(
+        "q", big, [], AS_OF, max_context_chars=len(system_prompt()) + 1500
+    )[-1]["content"]
     assert "[S1]" in u and "[S2]" in u and "[S5]" not in u
 
 
@@ -135,7 +140,7 @@ def test_budget_always_keeps_s1_truncated():
         [doc(1, 1, content="y" * 5000)],
         [],
         AS_OF,
-        max_context_chars=len(_SYSTEM) + 1000,
+        max_context_chars=len(system_prompt()) + 1000,
     )[-1]["content"]
     assert "[S1]" in u and u.count("y") < 1000 and "…" in u
 
@@ -217,3 +222,27 @@ def test_should_refuse_warns_without_rerank(caplog):
     with caplog.at_level("WARNING"):
         assert should_refuse([Candidate("a", "a", 0.1, None)], 0.35) is False
     assert "rerank" in caplog.text
+
+
+def test_prompt_version_follows_setting(monkeypatch):
+    from app.config import get_settings
+
+    for name, has in (("answer_v2", False), ("answer_v3", True)):
+        monkeypatch.setenv("ANSWER_PROMPT", name)
+        get_settings.cache_clear()
+        sys_msg = build_messages("q", [doc(1)], [], AS_OF, sub_questions=["a", "b"])[0]
+        assert prompt_version() == name
+        assert ("Các ý cần trả lời" in sys_msg["content"]) is has
+    get_settings.cache_clear()
+
+
+def test_prompt_version_unknown_raises(monkeypatch):
+    import pytest
+    from app.config import get_settings
+
+    monkeypatch.setenv("ANSWER_PROMPT", "answer_v99")
+    get_settings.cache_clear()
+    with pytest.raises(ValueError):
+        build_messages("q", [doc(1)], [], AS_OF)
+    monkeypatch.undo()
+    get_settings.cache_clear()

@@ -34,7 +34,7 @@ from app.llm.citations import REFUSAL_TEXT, check_citations, should_refuse
 from app.llm.gateway import Gateway
 from app.llm.grader import grade
 from app.llm.planner import QueryPlan, make_plan
-from app.llm.prompt import PROMPT_VERSION, build_messages, condense_messages
+from app.llm.prompt import build_messages, condense_messages, prompt_version
 from app.retrieval.correct import correct
 from app.retrieval.expand import SourceDoc, expand
 from app.retrieval.multi import merge_slots, retrieve_many, rrf_merge
@@ -198,13 +198,20 @@ async def _modular_candidates(
             :MAX_QUERY_CHARS
         ],  # câu gốc: ID nêu rõ vẫn được ghim dù planner viết lại
     )
-    steps.append({"step": "search", "detail": f"Tìm theo {len(queries)} truy vấn"})
     if n >= 2:
         cands = merge_slots(lists)
     else:  # lists xếp theo (truy vấn, mốc): mỗi mốc gộp RRF các truy vấn của nó, rồi xen kẽ giữa các mốc
         cands = merge_slots(
             [rrf_merge(lists[j :: len(as_ofs)]) for j in range(len(as_ofs))]
         )
+    scores = [c.rerank for c in cands if c.rerank is not None]
+    steps.append(
+        {
+            "step": "search",
+            "detail": f"Tìm theo {len(queries)} truy vấn",
+            "score": max(scores) if scores else None,
+        }
+    )
     if not cands or should_refuse(cands, tau):
         return []
     as_of = as_ofs[0]
@@ -275,7 +282,7 @@ async def build_plan(
         meta = {
             "index_version": iv,
             "as_of": (as_of_req or today).isoformat(),
-            "prompt_version": PROMPT_VERSION,
+            "prompt_version": prompt_version(),
             "mode": "refused",
         }
         return Plan("refused", llm, text=INJECTION_TEXT, meta=meta)
@@ -320,7 +327,7 @@ async def build_plan(
     meta = {
         "index_version": iv,
         "as_of": as_of.isoformat(),
-        "prompt_version": PROMPT_VERSION,
+        "prompt_version": prompt_version(),
     }
     if qplan:
         meta.update(  # Langfuse nhận metadata nguyên văn: che PII ở đây

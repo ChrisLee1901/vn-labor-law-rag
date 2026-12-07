@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     EXPAND_MAX_EXTRA: int = 4  # số đoạn tối đa mở rộng theo tham chiếu 1 bước; 0 = tắt (dùng khi đo ablation)
     PLANNER_ENABLED: bool = True  # False = bỏ planner/grader, giữ luồng condense + một truy vấn (dùng khi đo ablation)
     CORRECT_MAX_ROUNDS: int = 0  # số vòng grader + sửa lỗi tối đa; 0 = tắt grader
+    ANSWER_PROMPT: str = "answer_v3"  # tên file trong llm/prompts/; đổi khi so sánh prompt (chỉ đo, không đổi mặc định)
     LANGFUSE_PUBLIC_KEY: str | None = None
     LANGFUSE_SECRET_KEY: str | None = None
     LANGFUSE_HOST: str | None = None

@@ -362,3 +362,25 @@ def test_first_turn_planner_date_does_not_move_as_of(modular):
         gw.plan_reply = {**ONE, "standalone": "lương tối thiểu vùng I năm 2025"}
         ask(modular, "lương tối thiểu vùng I là bao nhiêu?")
     assert modular.plans[0].meta["as_of"] == chat_mod.today_vn().isoformat()
+
+
+@pytest.mark.parametrize(
+    "reranks, expected", [((0.31, 0.12), 0.31), ((None, None), None)]
+)
+def test_search_step_carries_top_rerank(modular, env, reranks, expected):
+    from app.retrieval.search import Candidate
+
+    cands = [
+        Candidate("ND293-2025:D3:K1", "ND293-2025:D3", 1.0, reranks[0]),
+        Candidate("ND145-2020:D12:K1", "ND145-2020:D12", 0.5, reranks[1]),
+    ]
+
+    async def fake(queries, *a, **k):
+        return [list(cands) for _ in queries]
+
+    env.setattr(chat_mod, "retrieve_many", fake)
+    with Gateway() as gw:
+        gw.plan_reply = ONE
+        ask(modular)
+    search = modular.plans[0].steps[1]
+    assert search["step"] == "search" and search["score"] == expected

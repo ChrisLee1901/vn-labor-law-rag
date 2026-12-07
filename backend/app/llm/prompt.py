@@ -1,19 +1,36 @@
 """Dựng messages cho LLM: system prompt tĩnh + nguồn/ngày áp dụng/câu hỏi trong tin nhắn user."""
 
 from datetime import date
+from functools import lru_cache
 from pathlib import Path
 
+from app.config import get_settings
 from app.legal.ids import is_appendix_id
 from app.llm.citations import REFUSAL_TEXT, strip_citations  # noqa: F401  (REFUSAL_TEXT tái xuất cho API)
 from app.retrieval.expand import SourceDoc
 
-PROMPT_VERSION = "answer_v3"
 MAX_HISTORY = 6
 MAX_HISTORY_CHARS = 1200
 _DIR = Path(__file__).parent / "prompts"
-_SYSTEM = (_DIR / f"{PROMPT_VERSION}.md").read_text(encoding="utf-8").strip()
 _CONDENSE = (_DIR / "condense_v1.md").read_text(encoding="utf-8").strip()
 _MIN_S1 = 300  # ký tự tối thiểu giữ lại cho S1 khi phải cắt
+
+
+def prompt_version() -> str:
+    """Tên file prompt trả lời đang dùng (`ANSWER_PROMPT`); ném ValueError nếu không có file."""
+    name = get_settings().ANSWER_PROMPT
+    if not (_DIR / f"{name}.md").is_file():
+        raise ValueError(f"ANSWER_PROMPT không có file prompts/{name}.md")
+    return name
+
+
+@lru_cache
+def _load(name: str) -> str:
+    return (_DIR / f"{name}.md").read_text(encoding="utf-8").strip()
+
+
+def system_prompt() -> str:
+    return _load(prompt_version())
 
 
 def _d(d: date) -> str:
@@ -68,7 +85,8 @@ def build_messages(
     if sub_questions and len(sub_questions) >= 2:
         items = "\n".join(f"{i}. {_safe(q)}" for i, q in enumerate(sub_questions, 1))
         subs = f"Các ý cần trả lời:\n{items}\n\n"
-    used = len(_SYSTEM) + len(question) + len(subs)
+    system = system_prompt()
+    used = len(system) + len(question) + len(subs)
     used += sum(len(m["content"]) for m in history)
     blocks: list[str] = []
     for s in sources:
@@ -88,7 +106,7 @@ def build_messages(
         f"{subs}Câu hỏi: {question}"
     )
     return [
-        {"role": "system", "content": _SYSTEM},
+        {"role": "system", "content": system},
         *history,
         {"role": "user", "content": user},
     ]
