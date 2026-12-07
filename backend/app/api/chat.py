@@ -33,7 +33,7 @@ from app.llm.guard import INJECTION_TEXT, strip_injection
 from app.llm.citations import REFUSAL_TEXT, check_citations, should_refuse
 from app.llm.gateway import Gateway
 from app.llm.grader import grade
-from app.llm.planner import QueryPlan, make_plan
+from app.llm.planner import QueryPlan, make_plan, needs_planner
 from app.llm.prompt import build_messages, condense_messages, prompt_version
 from app.retrieval.correct import correct
 from app.retrieval.expand import SourceDoc, expand
@@ -295,7 +295,12 @@ async def build_plan(
     search_q = question
     steps: list[dict] = []
     qplan = None
-    if online and get_settings().PLANNER_ENABLED:
+    cfg = get_settings()
+    if (
+        online
+        and cfg.PLANNER_ENABLED
+        and (not cfg.PLANNER_GATE or needs_planner(question, history))
+    ):
         with trace.span("plan"):
             qplan = await make_plan(gw, history, question)
     if qplan:

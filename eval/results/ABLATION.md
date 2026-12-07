@@ -223,3 +223,19 @@ Quyết định kiến trúc và hệ quả: [`docs/adr/0008-modular-rag-bounded
 ## Chưa làm
 
 A/B model (Qwen3.5-9B, Vi-Qwen2-7B-RAG): cần đổi model trong notebook Kaggle.
+
+## Cổng độ phức tạp `needs_planner` (Task 24, dev, không gọi mạng)
+
+Cổng tắt mặc định (`PLANNER_GATE=0`). Dương = `multi_hop|compare|temporal`, âm = `single|numeric|unanswerable|out_of_domain` (bỏ `injection`). Luật tinh chỉnh trên dev v1+v2, v3 dev chỉ dùng để kiểm lại. Ngưỡng độ dài hạ từ 220 xuống 110 ký tự, thêm tín hiệu " và " và "có nêu mốc thời gian" (một mốc là đủ) vì bản luật gốc chỉ đạt recall 0,22 trên v1+v2.
+
+| Loại | Dev v1+v2: n / mở cổng | Dev v3: n / mở cổng |
+|---|---|---|
+| multi_hop | 19 / 17 | - |
+| compare | 11 / 9 | - |
+| temporal | 2 / 2 | 4 / 4 |
+| single | 14 / 1 | 20 / 2 |
+| numeric | 6 / 0 | - |
+| out_of_domain | 2 / 0 | - |
+| unanswerable | 4 / 0 | 24 / 9 |
+
+Recall cổng v1+v2: 28/32 = 0,88 (đạt >= 0,8); v3 (chỉ temporal): 4/4. Âm bị mở cổng: v1+v2 1/26 = 0,04; v3 11/44 = 0,25 (đạt <= 0,3, nhưng 9/24 câu `unanswerable` v3 bị mở vì nêu mốc năm xa). Bước 4b (nhãn thực nghiệm theo Adaptive-RAG) chưa làm được: chưa có kết quả `p3_off_a` và `p3_on_v3` (Task 23), nên cổng chưa có bằng chứng về lợi ích thực nghiệm.

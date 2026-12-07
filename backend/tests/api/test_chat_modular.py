@@ -391,3 +391,42 @@ def test_search_step_carries_top_rerank(modular, env, reranks, expected):
         ask(modular)
     search = modular.plans[0].steps[1]
     assert search["step"] == "search" and search["score"] == expected
+
+
+def _plan_spy(env):
+    calls = []
+    real = chat_mod.make_plan
+
+    async def spy(*a, **k):
+        calls.append(a[2])
+        return await real(*a, **k)
+
+    env.setattr(chat_mod, "make_plan", spy)
+    return calls
+
+
+def test_gate_closed_skips_planner(modular, env):
+    from app.config import get_settings
+
+    env.setenv("PLANNER_GATE", "1")
+    get_settings.cache_clear()
+    calls = _plan_spy(env)
+    with Gateway() as gw:
+        gw.plan_reply = ONE
+        ask(modular, "Nghỉ thai sản được bao nhiêu tháng?")
+    assert calls == []
+    assert "plan" not in [s["step"] for s in modular.plans[0].steps]
+    assert gw.embed_inputs == ["Nghỉ thai sản được bao nhiêu tháng?"]
+
+
+def test_gate_open_runs_planner(modular, env):
+    from app.config import get_settings
+
+    env.setenv("PLANNER_GATE", "1")
+    get_settings.cache_clear()
+    calls = _plan_spy(env)
+    with Gateway() as gw:
+        gw.plan_reply = TWO
+        ask(modular, "So sánh thử việc và học nghề")
+    assert calls == ["So sánh thử việc và học nghề"]
+    assert modular.plans[0].steps[0]["step"] == "plan"
