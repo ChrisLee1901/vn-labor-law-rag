@@ -6,19 +6,15 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
-from app.config import PLAN_TIMEOUT_S
+from app.config import PLAN_TIMEOUT_S, get_settings
 from app.legal.dates import extract_as_ofs
 from app.legal.normalize import nfc
 from app.legal.refs import extract_refs
 from app.llm.gateway import Gateway, LLMOffline
 from app.llm.guard import strip_injection
-from app.llm.prompt import _history, _safe
+from app.llm.prompt import _history, _load, _safe
 
-_PLANNER = (
-    (Path(__file__).parent / "prompts" / "planner_v1.md")
-    .read_text(encoding="utf-8")
-    .strip()
-)
+_DIR = Path(__file__).parent / "prompts"
 MAX_QUERY_CHARS = 300
 MAX_SUB_CHARS = 200
 MAX_SUBS = 3
@@ -50,6 +46,14 @@ class QueryPlan:
     sub_questions: list[str]
 
 
+def planner_prompt() -> str:
+    """Prompt planner đang dùng (`PLANNER_PROMPT`); ném ValueError nếu không có file."""
+    name = get_settings().PLANNER_PROMPT
+    if not (_DIR / f"{name}.md").is_file():
+        raise ValueError(f"PLANNER_PROMPT không có file prompts/{name}.md")
+    return _load(name)
+
+
 def plan_messages(history: list[dict], question: str) -> list[dict]:
     turns = "\n".join(
         f"{'Người dùng' if m['role'] == 'user' else 'Trợ lý'}: {m['content']}"
@@ -58,7 +62,10 @@ def plan_messages(history: list[dict], question: str) -> list[dict]:
     user = (f"Hội thoại trước:\n{turns}\n\n" if turns else "") + (
         f"Câu hỏi: {_safe(question)}"
     )
-    return [{"role": "system", "content": _PLANNER}, {"role": "user", "content": user}]
+    return [
+        {"role": "system", "content": planner_prompt()},
+        {"role": "user", "content": user},
+    ]
 
 
 def _clean(s: str, n: int) -> str:

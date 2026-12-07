@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     SUFFICIENCY_MARGIN: float = 0.0  # > 0 = điểm rerank trong [tau, tau + margin) thì hỏi grader; thiếu căn cứ thì từ chối. 0 = tắt
     CORRECT_MAX_ROUNDS: int = 0  # số vòng grader + sửa lỗi tối đa; 0 = tắt grader
     ANSWER_PROMPT: str = "answer_v3"  # tên file trong llm/prompts/; đổi khi so sánh prompt (chỉ đo, không đổi mặc định)
+    PLANNER_PROMPT: str = "planner_v1"  # tên file trong llm/prompts/; planner_v2 chỉ tách khi có >= 2 vấn đề pháp lý (chưa đo)
     LANGFUSE_PUBLIC_KEY: str | None = None
     LANGFUSE_SECRET_KEY: str | None = None
     LANGFUSE_HOST: str | None = None

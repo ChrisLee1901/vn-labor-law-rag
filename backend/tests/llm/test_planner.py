@@ -117,3 +117,45 @@ def test_gate_on_golden_dev():
     opened = sum(needs_planner(r["question"], []) for r in neg) / len(neg)
     assert recall >= 0.8, recall
     assert opened <= 0.3, opened
+
+
+def _system(monkeypatch, name=None):
+    from app.config import get_settings
+
+    if name:
+        monkeypatch.setenv("PLANNER_PROMPT", name)
+    get_settings.cache_clear()
+    return plan_messages([], "q")[0]["content"]
+
+
+def test_planner_prompt_default_is_v1_unchanged(monkeypatch):
+    from app.config import get_settings
+
+    monkeypatch.delenv("PLANNER_PROMPT", raising=False)
+    v1 = (Path(planner.__file__).parent / "prompts" / "planner_v1.md").read_text(
+        encoding="utf-8"
+    )
+    assert _system(monkeypatch) == v1.strip()
+    get_settings.cache_clear()
+
+
+def test_planner_prompt_v2_selected_by_env(monkeypatch):
+    from app.config import get_settings
+
+    v2 = (Path(planner.__file__).parent / "prompts" / "planner_v2.md").read_text(
+        encoding="utf-8"
+    )
+    assert _system(monkeypatch, "planner_v2") == v2.strip()
+    monkeypatch.undo()
+    get_settings.cache_clear()
+
+
+def test_planner_prompt_missing_file_raises(monkeypatch):
+    from app.config import get_settings
+
+    monkeypatch.setenv("PLANNER_PROMPT", "planner_v99")
+    get_settings.cache_clear()
+    with pytest.raises(ValueError):
+        plan_messages([], "q")
+    monkeypatch.undo()
+    get_settings.cache_clear()

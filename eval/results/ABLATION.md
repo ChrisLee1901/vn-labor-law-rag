@@ -314,3 +314,5 @@ Hệ quả cho các task sau (dữ liệu hiện có, chưa phải bằng chứn
 ### Trần cho Task 29 (`p3_on_v3`, multi_hop + compare)
 
 `context_recall < 1` ở 2/30 câu = **0,067** (2 multi_hop: q033, m035; 0 compare; `off_a` 3/30). **0,067 < 0,15**: cổng Task 29 không đạt, bỏ qua, trần thấp.
+
+- planner_v2 viết theo dữ liệu Task 23; chưa đo (công tắc `PLANNER_PROMPT`, mặc định `planner_v1`; đo ở Task 30).
