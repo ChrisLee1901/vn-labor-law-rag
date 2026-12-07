@@ -1,4 +1,5 @@
 import json
+from collections import Counter
 
 from rag_pipelines.eval.golden_schema import QUOTA
 from rag_pipelines.eval.select_golden import main, select
@@ -137,3 +138,45 @@ def test_cli_refuses_to_write_invalid_set(tmp_path, monkeypatch):
         lambda items, ids=None: ["boom"],
     )
     assert main(args, ids=IDS) != 0 and not (d / "v1.jsonl").exists()
+
+
+def test_select_lot_quota_prefix_and_caps():
+    from rag_pipelines.eval.golden_schema import GoldItem
+    from rag_pipelines.eval.select_golden import select_lot
+
+    words = "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu".split()
+    cands = [
+        cand(
+            "single",
+            i,
+            question=f"{words[i]} {words[i + 1]} {words[i + 2]}",
+            gold=["X:D1" if i < 3 else "X:D2"],
+        )
+        for i in range(8)
+    ] + [
+        cand("unanswerable", i, question=f"{words[i]} zzz{i}", subtype="ab"[i % 2])
+        for i in range(4)
+    ]
+    cands.insert(1, cand("single", 9, question=cands[0]["question"] + " x"))  # near-dup
+    vers = [ver(i, c) for i, c in enumerate(cands)]
+    prior = [
+        GoldItem("q1", "mu nu xi", "a", ["X:D2"], "single", "2026-01-01", "dev", "z")
+    ]
+    items, stats, short, sub = select_lot(
+        cands, vers, IDS, {"single": (1, 2), "unanswerable": (1, 2)}, prior
+    )
+    assert short == {} and [i.id for i in items][:2] == ["s001", "s002"]
+    assert Counter((i.type, i.split) for i in items) == {
+        ("single", "dev"): 1,
+        ("single", "test"): 2,
+        ("unanswerable", "dev"): 1,
+        ("unanswerable", "test"): 2,
+    }
+    d1 = [i for i in items if i.type == "single" for g in i.gold if g == "X:D1"]
+    assert len(d1) <= 2 and stats["single"]["near_duplicate"] >= 1
+    assert sorted(sub.values()) == ["a", "a", "b"] or sorted(sub.values()) == [
+        "a",
+        "b",
+        "b",
+    ]
+    assert "single" in select_lot(cands, vers, IDS, {"single": (5, 5)}, prior)[2]
