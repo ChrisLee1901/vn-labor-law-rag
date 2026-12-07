@@ -273,8 +273,10 @@ def test_infer_noop_on_refusal():
 
 
 def test_borderline_zone_bounds():
-    c = [Candidate("a", "a", 0.1, 0.35)]
-    assert in_borderline_zone(c, 0.35, 0.1) is True
-    assert in_borderline_zone([Candidate("a", "a", 0.1, 0.45)], 0.35, 0.1) is False
-    assert in_borderline_zone([Candidate("a", "a", 0.1, None)], 0.35, 0.1) is False
-    assert in_borderline_zone(c, 0.35, 0.0) is False
+    def at(x):
+        return [Candidate("a", "a", 0.1, x)]
+
+    assert in_borderline_zone(at(0.5), 0.5, 0.25) is True
+    assert in_borderline_zone(at(0.75), 0.5, 0.25) is False
+    assert in_borderline_zone(at(None), 0.5, 0.25) is False
+    assert in_borderline_zone(at(0.5), 0.5, 0.0) is False

@@ -5,3 +5,4 @@
 3. LIT-RAGBench không đưa ngưỡng hay prompt; chỉ ghi nhận mô hình nhỏ hay từ chối nhầm ở nhóm multi_hop có thực thể ẩn.
 4. Đây là thực nghiệm của dự án: `SUFFICIENCY_MARGIN` (mặc định 0 = tắt), hỏi grader khi `tau <= max rerank < tau + margin`.
 5. Chỉ hiệu chỉnh `margin` trên dev, đo cả hai chiều: bắt thêm câu `unanswerable`, và từ chối nhầm câu có đáp án (riêng nhóm multi_hop).
+6. Chỉ áp dụng khi planner trả 1 ý (hoặc không có planner): grader một truy vấn. Đường n >= 2 bỏ qua vì đã có grader nhiều ý và dễ từ chối nhầm; sweep hoặc task sau quyết định có mở rộng không.

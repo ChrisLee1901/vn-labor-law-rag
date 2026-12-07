@@ -256,6 +256,7 @@ async def _modular_candidates(
         docs = await expand(
             [c.parent_id for c in cands], conn, iv, as_of, max_extra=max_extra
         )
+    # shortcut: chỉ n < 2 (grader một truy vấn; n >= 2 đã có grader nhiều ý và nguy cơ từ chối nhầm), sweep hoặc task sau quyết định có mở rộng không.
     if n < 2 and await _insufficient(gw, subs[0], cands, docs, tau, steps):
         return []
     if (
