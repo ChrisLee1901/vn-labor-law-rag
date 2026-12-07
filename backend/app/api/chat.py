@@ -183,9 +183,13 @@ async def _modular_candidates(
 ) -> list[SourceDoc]:
     """Truy hồi nhiều truy vấn x mốc -> expand -> (n >= 2) grader + một vòng correct. Ghi `steps` / `meta`; [] nghĩa là từ chối."""
     subs, n = plan.sub_questions, len(plan.sub_questions)
-    queries = (
-        subs if n >= 2 else list(dict.fromkeys([plan.standalone, plan.legal_query]))
-    )
+    if n >= 2:
+        keep = (
+            get_settings().PLANNER_KEEP_ORIGINAL
+        )  # câu gốc làm thêm một truy vấn (đầu tiên)
+        queries = list(dict.fromkeys([plan.standalone, *subs] if keep else subs))
+    else:
+        queries = list(dict.fromkeys([plan.standalone, plan.legal_query]))
     lists = await retrieve_many(
         queries,
         as_ofs,

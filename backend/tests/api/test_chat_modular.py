@@ -475,3 +475,66 @@ def test_n2_unaffected(modular, n1):
         ask(modular)
     assert modular.plans[0].meta["sub_questions"] == TWO["sub_questions"]
     assert modular.plans[0].steps[0]["step"] == "plan"
+
+
+@pytest.fixture
+def keep(env):
+    from app.config import get_settings
+
+    env.setenv("PLANNER_KEEP_ORIGINAL", "1")
+    get_settings.cache_clear()
+
+
+def _many_spy(env):
+    calls = []
+    real = chat_mod.retrieve_many
+
+    async def spy(queries, as_ofs, *a, **k):
+        out = await real(queries, as_ofs, *a, **k)
+        calls.append((list(queries), len(as_ofs), len(out)))
+        return out
+
+    env.setattr(chat_mod, "retrieve_many", spy)
+    return calls
+
+
+def test_keep_original_adds_standalone_query(modular, keep, env):
+    calls = _many_spy(env)
+    with Gateway() as gw:
+        gw.plan_reply = TWO
+        ask(modular)
+    assert calls[0][0] == [TWO["standalone"], *TWO["sub_questions"]]
+    assert modular.plans[0].steps[1]["detail"] == "Tìm theo 3 truy vấn"
+
+
+def test_keep_original_dedups_and_respects_cap(modular, keep, env):
+    calls = _many_spy(env)
+    q = "Lương tối thiểu năm 2025, năm 2026 và năm 2027 khác nhau thế nào?"
+    with Gateway() as gw:
+        gw.plan_reply = {**TWO, "standalone": TWO["sub_questions"][0]}
+        ask(modular, q)
+    queries, n_dates, n_lists = calls[0]
+    assert queries == TWO["sub_questions"]
+    assert n_dates == 3 and n_lists == 6  # MAX_RETRIEVE_CALLS
+    calls.clear()
+    with Gateway() as gw:
+        gw.plan_reply = TWO
+        ask(modular, q)
+    assert calls[0][0][0] == TWO["standalone"] and len(calls[0][0]) == 3
+    assert calls[0][2] == 6
+
+
+def test_keep_original_off_unchanged(modular, env):
+    calls = _many_spy(env)
+    with Gateway() as gw:
+        gw.plan_reply = TWO
+        ask(modular)
+    assert calls[0][0] == TWO["sub_questions"]
+
+
+def test_keep_original_not_applied_n1(modular, keep, env):
+    calls = _many_spy(env)
+    with Gateway() as gw:
+        gw.plan_reply = ONE
+        ask(modular)
+    assert calls[0][0] == [ONE["standalone"], ONE["legal_query"]]
