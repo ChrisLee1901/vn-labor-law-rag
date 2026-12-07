@@ -520,8 +520,9 @@ def test_keep_original_dedups_and_respects_cap(modular, keep, env):
     with Gateway() as gw:
         gw.plan_reply = TWO
         ask(modular, q)
-    assert calls[0][0][0] == TWO["standalone"] and len(calls[0][0]) == 3
-    assert calls[0][2] == 6
+    # 3 truy vấn x 3 mốc > 6: câu gốc nhường, cả hai câu con vẫn được truy hồi
+    assert calls[0][0] == TWO["sub_questions"] and calls[0][2] == 6
+    assert modular.plans[-1].steps[1]["detail"] == "Tìm theo 2 truy vấn"
 
 
 def test_keep_original_off_unchanged(modular, env):

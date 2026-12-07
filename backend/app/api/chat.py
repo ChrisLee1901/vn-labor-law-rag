@@ -37,7 +37,12 @@ from app.llm.planner import QueryPlan, make_plan, needs_planner
 from app.llm.prompt import build_messages, condense_messages, prompt_version
 from app.retrieval.correct import correct
 from app.retrieval.expand import SourceDoc, expand
-from app.retrieval.multi import merge_slots, retrieve_many, rrf_merge
+from app.retrieval.multi import (
+    MAX_RETRIEVE_CALLS,
+    merge_slots,
+    retrieve_many,
+    rrf_merge,
+)
 from app.retrieval.search import MAX_QUERY_CHARS, retrieve
 from app.tracing import Trace, run_bounded
 
@@ -188,6 +193,8 @@ async def _modular_candidates(
             get_settings().PLANNER_KEEP_ORIGINAL
         )  # câu gốc làm thêm một truy vấn (đầu tiên)
         queries = list(dict.fromkeys([plan.standalone, *subs] if keep else subs))
+        if len(queries) > len(subs) and len(queries) * len(as_ofs) > MAX_RETRIEVE_CALLS:
+            queries = subs  # quá ngân sách: câu gốc nhường, không cắt mất câu con
     else:
         queries = list(dict.fromkeys([plan.standalone, plan.legal_query]))
     lists = await retrieve_many(
