@@ -1,6 +1,11 @@
 from datetime import date
 
-from app.llm.citations import REFUSAL_TEXT, check_citations, should_refuse
+from app.llm.citations import (
+    REFUSAL_TEXT,
+    check_citations,
+    infer_citations,
+    should_refuse,
+)
 from app.llm.prompt import (
     build_messages,
     condense_messages,
@@ -246,3 +251,21 @@ def test_prompt_version_unknown_raises(monkeypatch):
         build_messages("q", [doc(1)], [], AS_OF)
     monkeypatch.undo()
     get_settings.cache_clear()
+
+
+def test_infer_unique_article():
+    src = [doc(1, 3), doc(2, 31), doc(3, 7)]
+    assert infer_citations("Theo Điều 31 thì được nghỉ.", src) == ["S2"]
+
+
+def test_infer_skips_ambiguous():
+    src = [doc(1, 31), doc(2, 31, code="BLLD")]
+    assert infer_citations("Theo Điều 31 thì được nghỉ.", src) == []
+
+
+def test_infer_noop_when_already_cited():
+    assert infer_citations("Theo Điều 3 [S1].", SRC) == []
+
+
+def test_infer_noop_on_refusal():
+    assert infer_citations(f"{REFUSAL_TEXT} Điều 3.", SRC) == []

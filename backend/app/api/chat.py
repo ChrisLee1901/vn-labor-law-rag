@@ -30,7 +30,12 @@ from app.legal.dates import extract_as_of, extract_as_ofs
 from app.legal.ids import is_appendix_id
 from app.legal.normalize import nfc, question_key
 from app.llm.guard import INJECTION_TEXT, strip_injection
-from app.llm.citations import REFUSAL_TEXT, check_citations, should_refuse
+from app.llm.citations import (
+    REFUSAL_TEXT,
+    check_citations,
+    infer_citations,
+    should_refuse,
+)
 from app.llm.gateway import Gateway
 from app.llm.grader import grade
 from app.llm.planner import QueryPlan, make_plan, needs_planner
@@ -522,6 +527,13 @@ async def event_stream(
             else:
                 answer.append(plan.text or "")
                 yield stream.sse(stream.text_delta(TEXT_ID, plan.text or ""))
+            if plan.mode == "rag" and get_settings().CITE_INFER:
+                inferred = infer_citations("".join(answer), plan.docs)
+                if inferred:
+                    tag = f"\n\nCăn cứ: [{', '.join(inferred)}]"
+                    answer.append(tag)
+                    meta["cite_inferred"] = True
+                    yield stream.sse(stream.text_delta(TEXT_ID, tag))
             yield stream.sse(stream.text_end(TEXT_ID))
             if plan.mode == "rag":
                 rep = check_citations("".join(answer), plan.docs)

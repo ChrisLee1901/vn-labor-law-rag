@@ -321,3 +321,30 @@ async def test_event_stream_fixed_text_modes_do_not_call_llm():
         "[DONE]",
     ]
     assert not gw.closed
+
+
+async def _infer_stream(monkeypatch, flag):
+    from app.config import get_settings
+
+    monkeypatch.setenv("CITE_INFER", flag)
+    get_settings.cache_clear()
+    try:
+        gw = FakeGw(["Theo Điều 3 ", "thì đúng."])
+        return await collect(
+            event_stream(rag_plan(), gw, Trace("q", NO_LANGFUSE, client=FakeClient()))
+        )
+    finally:
+        get_settings.cache_clear()
+
+
+async def test_stream_appends_inferred_tag_before_text_end(monkeypatch):
+    parts = await _infer_stream(monkeypatch, "1")
+    ts = types(parts)
+    i = ts.index("text-end")
+    assert ts[i - 1] == "text-delta"
+    assert parts[i - 1]["delta"] == "\n\nCăn cứ: [S1]"
+
+
+async def test_stream_no_append_when_flag_off(monkeypatch):
+    parts = await _infer_stream(monkeypatch, "0")
+    assert "Căn cứ" not in str(parts)
