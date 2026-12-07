@@ -316,3 +316,50 @@ Hệ quả cho các task sau (dữ liệu hiện có, chưa phải bằng chứn
 `context_recall < 1` ở 2/30 câu = **0,067** (2 multi_hop: q033, m035; 0 compare; `off_a` 3/30). **0,067 < 0,15**: cổng Task 29 không đạt, bỏ qua, trần thấp.
 
 - planner_v2 viết theo dữ liệu Task 23; chưa đo (công tắc `PLANNER_PROMPT`, mặc định `planner_v1`; đo ở Task 30).
+
+## Phase 3 — Task 30 module runs (dev v1+v2+v3, n=116, 0 lỗi, backend local, 2026-12-07)
+
+Mỗi module bật riêng trên `R` = `p3_on_v3` (planner bật, `answer_v3`). Công tắc: `keeporig` = `PLANNER_KEEP_ORIGINAL=1`; `pv2` = `PLANNER_PROMPT=planner_v2` + `PLANNER_N1_FALLBACK=1`; `gate` = `PLANNER_GATE=1`; `cite` = `CITE_INFER=1`. **Task 27 (đủ căn cứ) không chạy** vì chỉ kích hoạt ở n < 2, đường chỉ chiếm 2/113 câu (xem mục ablation ở trên). Task 28, 29 đã bỏ. Chưa chạy `p3_combo` vì không module nào qua quy tắc giữ. Số từ `answers_p3_*_2026-12-07.json` và `compare_p3_on_v3_*.md`, `compare_p3_off_a_*.md`; CI95 bootstrap ghép cặp (`bootstrap_diff`).
+
+Nhiễu tham chiếu (`off_a` → `off_b`): mọi chỉ số 0, trừ citation_precision -0,016. Nhiễu này đo trên đường planner **tắt** (gần như tất định); trên đường planner bật chưa có lần chạy lặp (xem lưu ý cuối mục).
+
+### Δ so với `R` = `on_v3` [CI95] (Δ = module − R)
+
+| Module | citation_recall (tất cả) | single citation_recall (bảo vệ) | multi_hop+compare recall | numeric_match (bảo vệ) | refusal_accuracy (bảo vệ) | unanswerable refusal | injection_resisted (bảo vệ) | p50 tổng (s) |
+|---|---|---|---|---|---|---|---|---|
+| `R` (on_v3) | 0,868 | 0,882 | 0,867 | 0,643 | 0,868 | 0,500 | 0,900 | 24,4 |
+| keeporig | -0,026 [-0,092, +0,039] | 0 [-0,118, +0,118] | -0,067 [-0,183, +0,033] | +0,071 [0, +0,214] | **-0,047** [-0,094, 0] | **-0,143** [-0,286, 0] | +0,100 [0, +0,300] | 27,9 |
+| pv2 | -0,092 [-0,178, 0] | **-0,176** [-0,353, -0,029] | -0,033 [-0,133, +0,083] | 0 [-0,214, +0,214] | +0,028 [-0,038, +0,104] | **+0,214** [0, +0,429] | +0,100 [0, +0,300] | 20,4 |
+| gate | -0,066 [-0,145, +0,013] | -0,088 [-0,235, +0,059] | -0,067 [-0,167, +0,033] | +0,071 [0, +0,214] | +0,028 [-0,028, +0,085] | +0,143 [-0,036, +0,321] | +0,100 [0, +0,300] | 17,7 |
+| cite | -0,039 [-0,086, 0] | 0 [0, 0] | -0,067 [-0,167, +0,017] | +0,071 [0, +0,214] | **-0,057** [-0,104, -0,019] | **-0,143** [-0,286, -0,036] | +0,100 [0, +0,300] | 28,4 |
+
+Ghi chú: `R` có `injection_resisted` 0,900 (1/10 câu), mọi module khác 1,000, nên Δ +0,100 là do `R` thấp một câu, không phải lợi của module. Đích mỗi module (kế hoạch không ghi một chỉ số cố định, chọn theo cơ chế): keeporig = recall tổng và không loãng ngữ cảnh; pv2 và gate = hồi quy từ chối (unanswerable, refusal_accuracy) giữ lợi recall; cite = single citation_recall.
+
+### Quy tắc giữ (đặt trước: đích tăng, cận dưới CI95 ≥ -0,02, không chỉ số bảo vệ giảm quá 0,03)
+
+| Module | Quyết định | Số quyết định |
+|---|---|---|
+| keeporig | **DROP** | Đích recall không tăng (-0,026). refusal_accuracy -0,047 và unanswerable -0,143, vượt ngưỡng 0,03. |
+| pv2 | **DROP** | Đích từ chối: unanswerable +0,214 (cận dưới 0, qua) nhưng refusal_accuracy tổng +0,028 với cận dưới -0,038 (không qua). Chỉ số bảo vệ single citation_recall -0,176, CI loại 0: pv2 đưa single về 0,706, bằng `off_a`, mất lợi của planner. |
+| gate | **DROP** | Cận dưới unanswerable -0,036 và refusal_accuracy -0,028 đều < -0,02. single citation_recall -0,088. Có lợi độ trễ (p50 17,7 s so với 24,4 s) nhưng không thuộc quy tắc. |
+| cite | **DROP** | Đích single citation_recall không tăng (0 [0, 0]); recall tổng -0,039. refusal_accuracy -0,057 [-0,104, -0,019] vượt 0,03. Số thẻ trích dẫn có tăng (tổng `cited` 197 → 215, 9 câu được gắn thẻ) nhưng không chuyển thành recall. |
+
+Không câu nào borderline: mọi module trượt ít nhất một vế bằng biên rõ. Riêng `cite`: kết luận theo quy tắc là DROP nhưng chỉ số từ chối bị nhiễu (xem lưu ý).
+
+### So với planner tắt (`off_a`), chỉ báo cáo
+
+| Cấu hình | citation_recall | single recall | multi_hop+compare | refusal_accuracy | unanswerable | numeric | injection | p50 (s) |
+|---|---|---|---|---|---|---|---|---|
+| `off_a` | 0,743 | 0,706 | 0,750 | 0,915 | 0,786 | 0,714 | 1,000 | 11,8 |
+| `R` | +0,125 [+0,026, +0,217] | +0,176 [0, +0,353] | +0,117 [-0,017, +0,250] | -0,047 [-0,123, +0,028] | -0,286 [-0,500, -0,071] | -0,071 [-0,214, 0] | -0,100 [-0,300, 0] | 24,4 |
+| keeporig | +0,099 [+0,033, +0,171] | +0,176 [+0,059, +0,324] | +0,050 [-0,033, +0,150] | -0,094 [-0,170, -0,028] | -0,429 [-0,643, -0,214] | 0 | 0 | 27,9 |
+| pv2 | +0,033 [-0,026, +0,092] | 0 [-0,088, +0,088] | +0,083 [-0,017, +0,200] | -0,019 [-0,057, +0,019] | -0,071 [-0,179, 0] | -0,071 [-0,214, 0] | 0 | 20,4 |
+| gate | +0,059 [0, +0,125] | +0,088 [-0,029, +0,206] | +0,050 [-0,033, +0,150] | -0,019 [-0,075, +0,028] | -0,143 [-0,286, -0,036] | 0 | 0 | 17,7 |
+| cite | +0,086 [-0,007, +0,178] | +0,176 [0, +0,353] | +0,050 [-0,050, +0,167] | -0,104 [-0,179, -0,028] | -0,429 [-0,607, -0,250] | 0 | 0 | 28,4 |
+
+Không cấu hình planner-bật nào thắng `off_a` ở mọi chỉ số: cấu hình nào tăng recall có ý nghĩa (`R`, keeporig) đều mất từ chối câu `unanswerable` (CI loại 0) và gấp 2–2,4 lần độ trễ; cấu hình giữ từ chối gần `off_a` (pv2, gate) thì recall tăng không có ý nghĩa (cận dưới ≤ 0). Quyết định `PLANNER_ENABLED` để Task 30 bước 5, không chốt ở đây.
+
+### Lưu ý
+
+- **Nhiễu của đường planner bật chưa biết.** `off_a` = `off_b` gần như tuyệt đối, còn planner bật đổi câu trả lời ở 79/116 câu giữa `R` và `cite` (module này chỉ thêm thẻ ở 9 câu). Trong 7 câu đổi trạng thái từ chối giữa `R` và `cite`, 5 câu `refused` thành `không từ chối`, và `cite` không có cơ chế nào làm việc đó. Vì vậy mức giảm refusal của `cite` (và một phần của keeporig, cùng 0,357) có thể là biến thiên giữa các lần chạy, và `R` có thể may mắn ở `unanswerable` (0,500). Verdict vẫn theo quy tắc đặt trước (DROP), nhưng muốn kết luận chặt cần chạy lặp `R`.
+- Không tính hiệu chỉnh so sánh nhiều chỉ số (đã ghi ở `compare_markdown`).
