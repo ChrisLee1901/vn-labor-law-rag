@@ -539,3 +539,87 @@ def test_keep_original_not_applied_n1(modular, keep, env):
         gw.plan_reply = ONE
         ask(modular)
     assert calls[0][0] == [ONE["standalone"], ONE["legal_query"]]
+
+
+@pytest.fixture
+def suff(modular, env):
+    """margin 0.2, tau 0.3, top rerank 0.4 (trong vùng biên) trừ khi test đổi."""
+    from app.config import get_settings
+    from app.retrieval.search import Candidate
+
+    env.setenv("SUFFICIENCY_MARGIN", "0.2")
+    get_settings.cache_clear()
+    state = {"score": 0.4}
+
+    async def fake(queries, *a, **k):
+        c = Candidate("ND145-2020:D12:K1", "ND145-2020:D12", 1.0, state["score"])
+        return [[c] for _ in queries]
+
+    async def tau(conn):
+        return 0.3
+
+    env.setattr(chat_mod, "retrieve_many", fake)
+    env.setattr(chat_mod, "refusal_tau", tau)
+    return state
+
+
+def _ask_one(modular, **gw_kw):
+    with Gateway() as gw:
+        gw.plan_reply = ONE
+        for k, v in gw_kw.items():
+            setattr(gw, k, v)
+        ask(modular)
+    return gw
+
+
+MISSING = {"covered": {}, "missing": [0], "query": None}
+
+
+def test_sufficiency_refuses_when_grader_says_missing(suff, modular):
+    gw = _ask_one(modular, grade_reply=MISSING)
+    plan = modular.plans[0]
+    assert plan.mode == "refused" and len(grades(gw)) == 1
+    assert plan.steps[-1] == {"step": "check", "detail": "Nguồn chưa đủ để trả lời"}
+
+
+def test_sufficiency_answers_when_covered(suff, modular):
+    gw = _ask_one(
+        modular, grade_reply={"covered": {"0": ["S1"]}, "missing": [], "query": None}
+    )
+    assert modular.plans[0].mode == "rag" and len(grades(gw)) == 1
+
+
+def test_sufficiency_answers_when_grader_none(suff, modular):
+    _ask_one(modular, grade_reply=None)
+    assert modular.plans[0].mode == "rag"
+
+
+def test_sufficiency_skipped_outside_zone(suff, modular):
+    suff["score"] = 0.9
+    gw = _ask_one(modular, grade_reply=MISSING)
+    assert modular.plans[0].mode == "rag" and grades(gw) == []
+
+
+def test_sufficiency_off_by_default(suff, modular, env):
+    from app.config import get_settings
+
+    env.setenv("SUFFICIENCY_MARGIN", "0")
+    get_settings.cache_clear()
+    gw = _ask_one(modular, grade_reply=MISSING)
+    assert modular.plans[0].mode == "rag" and grades(gw) == []
+
+
+def test_sufficiency_baseline_path(suff, modular, env):
+    from app.config import get_settings
+
+    from app.retrieval.search import Candidate
+
+    env.setenv("PLANNER_ENABLED", "0")
+    get_settings.cache_clear()
+
+    async def one(*a, **k):
+        return [Candidate("ND145-2020:D12:K1", "ND145-2020:D12", 1.0, 0.4)]
+
+    env.setattr(chat_mod, "retrieve", one)
+    gw = _ask_one(modular, grade_reply=MISSING)
+    assert modular.plans[0].mode == "refused" and len(grades(gw)) == 1

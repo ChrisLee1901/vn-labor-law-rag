@@ -33,6 +33,7 @@ from app.llm.guard import INJECTION_TEXT, strip_injection
 from app.llm.citations import (
     REFUSAL_TEXT,
     check_citations,
+    in_borderline_zone,
     infer_citations,
     should_refuse,
 )
@@ -48,7 +49,7 @@ from app.retrieval.multi import (
     retrieve_many,
     rrf_merge,
 )
-from app.retrieval.search import MAX_QUERY_CHARS, retrieve
+from app.retrieval.search import MAX_QUERY_CHARS, Candidate, retrieve
 from app.tracing import Trace, run_bounded
 
 log = logging.getLogger(__name__)
@@ -178,6 +179,25 @@ async def _canned(conn: AsyncConnection, question: str, llm: str) -> Plan | None
 MAX_AS_OFS = 3
 
 
+async def _insufficient(
+    gw: Gateway,
+    q: str,
+    cands: list[Candidate],
+    docs: list[SourceDoc],
+    tau: float,
+    steps: list[dict],
+) -> bool:
+    """Vùng biên rerank: grader nói ý duy nhất thiếu căn cứ thì từ chối. Lỗi/timeout (None) vẫn trả lời."""
+    margin = get_settings().SUFFICIENCY_MARGIN
+    if margin <= 0 or not docs or not in_borderline_zone(cands, tau, margin):
+        return False
+    g = await grade(gw, [q], docs)
+    if g is None or g.missing != [0]:
+        return False
+    steps.append({"step": "check", "detail": "Nguồn chưa đủ để trả lời"})
+    return True
+
+
 async def _modular_candidates(
     plan: QueryPlan,
     question: str,
@@ -236,6 +256,8 @@ async def _modular_candidates(
         docs = await expand(
             [c.parent_id for c in cands], conn, iv, as_of, max_extra=max_extra
         )
+    if n < 2 and await _insufficient(gw, subs[0], cands, docs, tau, steps):
+        return []
     if (
         n < 2
         or get_settings().CORRECT_MAX_ROUNDS < 1
@@ -415,8 +437,16 @@ async def build_plan(
                     as_of,
                     max_extra=get_settings().EXPAND_MAX_EXTRA if online else 0,
                 )
+            if online and await _insufficient(gw, search_q, cands, docs, tau, steps):
+                docs = []
     if not docs:
-        return Plan("refused", llm, text=REFUSAL_TEXT, meta={**meta, "mode": "refused"})
+        return Plan(
+            "refused",
+            llm,
+            text=REFUSAL_TEXT,
+            meta={**meta, "mode": "refused"},
+            steps=[s for s in steps if s["step"] == "check"],
+        )
     sources = _source_parts(docs)
     if not online:
         listing = "\n".join(f"- [{sid}] {title}" for sid, _, title in sources)

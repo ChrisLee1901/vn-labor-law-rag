@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     PLANNER_N1_FALLBACK: bool = False  # True = planner trả < 2 ý thì đi đường baseline (không khối Các ý, không bước plan)
     PLANNER_KEEP_ORIGINAL: bool = False  # True = đường n >= 2 giữ thêm câu gốc (standalone) làm một truy vấn, như baseline
     CITE_INFER: bool = False  # True = câu trả lời không có thẻ [S#] mà nêu Điều chỉ khớp một nguồn thì nối "Căn cứ: [S#]" (tự gắn, không phải do LLM)
+    SUFFICIENCY_MARGIN: float = 0.0  # > 0 = điểm rerank trong [tau, tau + margin) thì hỏi grader; thiếu căn cứ thì từ chối. 0 = tắt
     CORRECT_MAX_ROUNDS: int = 0  # số vòng grader + sửa lỗi tối đa; 0 = tắt grader
     ANSWER_PROMPT: str = "answer_v3"  # tên file trong llm/prompts/; đổi khi so sánh prompt (chỉ đo, không đổi mặc định)
     LANGFUSE_PUBLIC_KEY: str | None = None

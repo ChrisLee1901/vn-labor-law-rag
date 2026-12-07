@@ -1,0 +1,7 @@
+# Kiểm tra đủ căn cứ ở vùng biên rerank (Task 27)
+
+1. Tiền lệ trong tài liệu nghiên cứu: không có.
+2. Controlling Risk of RAG không dùng ngưỡng điểm truy hồi và không có quy trình hiệu chỉnh.
+3. LIT-RAGBench không đưa ngưỡng hay prompt; chỉ ghi nhận mô hình nhỏ hay từ chối nhầm ở nhóm multi_hop có thực thể ẩn.
+4. Đây là thực nghiệm của dự án: `SUFFICIENCY_MARGIN` (mặc định 0 = tắt), hỏi grader khi `tau <= max rerank < tau + margin`.
+5. Chỉ hiệu chỉnh `margin` trên dev, đo cả hai chiều: bắt thêm câu `unanswerable`, và từ chối nhầm câu có đáp án (riêng nhóm multi_hop).

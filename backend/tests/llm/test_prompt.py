@@ -3,6 +3,7 @@ from datetime import date
 from app.llm.citations import (
     REFUSAL_TEXT,
     check_citations,
+    in_borderline_zone,
     infer_citations,
     should_refuse,
 )
@@ -269,3 +270,11 @@ def test_infer_noop_when_already_cited():
 
 def test_infer_noop_on_refusal():
     assert infer_citations(f"{REFUSAL_TEXT} Điều 3.", SRC) == []
+
+
+def test_borderline_zone_bounds():
+    c = [Candidate("a", "a", 0.1, 0.35)]
+    assert in_borderline_zone(c, 0.35, 0.1) is True
+    assert in_borderline_zone([Candidate("a", "a", 0.1, 0.45)], 0.35, 0.1) is False
+    assert in_borderline_zone([Candidate("a", "a", 0.1, None)], 0.35, 0.1) is False
+    assert in_borderline_zone(c, 0.35, 0.0) is False

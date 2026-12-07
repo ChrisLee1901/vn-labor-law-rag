@@ -83,3 +83,9 @@ def should_refuse(candidates: list[Candidate], tau: float) -> bool:
             len(candidates),
         )
     return bool(scores) and max(scores) < tau
+
+
+def in_borderline_zone(candidates: list[Candidate], tau: float, margin: float) -> bool:
+    """Có điểm rerank và tau <= max < tau + margin (qua ngưỡng từ chối nhưng sát biên)."""
+    scores = [c.rerank for c in candidates if c.rerank is not None]
+    return bool(scores) and tau <= max(scores) < tau + margin

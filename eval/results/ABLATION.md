@@ -239,3 +239,7 @@ Cổng tắt mặc định (`PLANNER_GATE=0`). Dương = `multi_hop|compare|temp
 | unanswerable | 4 / 0 | 24 / 9 |
 
 Recall cổng v1+v2: 28/32 = 0,88 (đạt >= 0,8); v3 (chỉ temporal): 4/4. Âm bị mở cổng: v1+v2 1/26 = 0,04; v3 11/44 = 0,25 (đạt <= 0,3, nhưng 9/24 câu `unanswerable` v3 bị mở vì nêu mốc năm xa). Bước 4b (nhãn thực nghiệm theo Adaptive-RAG) chưa làm được: chưa có kết quả `p3_off_a` và `p3_on_v3` (Task 23), nên cổng chưa có bằng chứng về lợi ích thực nghiệm.
+
+## Quét margin `SUFFICIENCY_MARGIN` (Task 27, dev)
+
+Chờ Task 23 (cần score trên dev). Mặc định giữ 0.0 (tắt); chưa quét, chưa chọn margin.
