@@ -303,12 +303,17 @@ async def build_plan(
     ):
         with trace.span("plan"):
             qplan = await make_plan(gw, history, question)
-    if qplan:
+    has_user_turn = any(m["role"] == "user" for m in history)
+    if qplan and cfg.PLANNER_N1_FALLBACK and len(qplan.sub_questions) < 2:
+        # một ý: coi như không có planner; standalone thay cho condense từ lượt 2
+        search_q = qplan.standalone if has_user_turn else question
+        qplan = None
+    elif qplan:
         search_q = qplan.standalone
         steps.append(
             {"step": "plan", "detail": f"Tách thành {len(qplan.sub_questions)} ý"}
         )
-    elif online and any(m["role"] == "user" for m in history):  # từ lượt hỏi thứ 2
+    elif online and has_user_turn:  # từ lượt hỏi thứ 2
         with trace.span("condense"):
             try:
                 async with asyncio.timeout(CONDENSE_TIMEOUT_S):
@@ -318,7 +323,6 @@ async def build_plan(
                 search_q = condensed[:MAX_Q] or question
             except Exception as e:  # condense hỏng thì dùng câu hỏi gốc
                 log.warning("condense failed, using raw question: %r", e)
-    has_user_turn = any(m["role"] == "user" for m in history)
     if (
         as_of_req is None and as_of == today
     ):  # câu hỏi không nêu ngày: lấy từ câu độc lập (chỉ từ lượt 2, planner không được tự thêm ngày) / lượt user trước

@@ -430,3 +430,48 @@ def test_gate_open_runs_planner(modular, env):
         ask(modular, "So sánh thử việc và học nghề")
     assert calls == ["So sánh thử việc và học nghề"]
     assert modular.plans[0].steps[0]["step"] == "plan"
+
+
+@pytest.fixture
+def n1(env):
+    from app.config import get_settings
+
+    env.setenv("PLANNER_N1_FALLBACK", "1")
+    get_settings.cache_clear()
+
+
+def test_n1_fallback_matches_planner_off_turn1(modular, n1):
+    q = "Lương tối thiểu vùng I?"
+    with Gateway() as gw:
+        gw.plan_reply = ONE
+        ask(modular, q)
+    plan = modular.plans[0]
+    assert gw.embed_inputs == [q]
+    assert "Các ý cần trả lời" not in gw.chat_bodies[-1]["messages"][-1]["content"]
+    assert plan.steps == [] and "sub_questions" not in plan.meta
+
+
+def test_n1_fallback_uses_standalone_on_followup(modular, n1):
+    hist = [turn("user", "Lương tối thiểu vùng I?"), turn("assistant", "5.310.000")]
+    with Gateway(condensed="KHÔNG DÙNG") as gw:
+        gw.plan_reply = ONE
+        ask(modular, "còn vùng II?", hist)
+    assert gw.embed_inputs == [ONE["standalone"]]
+    assert [b.get("stream") for b in gw.chat_bodies] == [False, True]  # plan + answer
+
+
+def test_n1_fallback_planner_failure_equals_off(modular, n1):
+    q = "Lương tối thiểu vùng I?"
+    with Gateway() as gw:
+        gw.plan_reply = None
+        ask(modular, q)
+    assert gw.embed_inputs == [q]
+    assert modular.plans[0].steps == []
+
+
+def test_n2_unaffected(modular, n1):
+    with Gateway() as gw:
+        gw.plan_reply = TWO
+        ask(modular)
+    assert modular.plans[0].meta["sub_questions"] == TWO["sub_questions"]
+    assert modular.plans[0].steps[0]["step"] == "plan"
