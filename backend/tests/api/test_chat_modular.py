@@ -379,6 +379,13 @@ def test_search_step_carries_top_rerank(modular, env, reranks, expected):
         return [list(cands) for _ in queries]
 
     env.setattr(chat_mod, "retrieve_many", fake)
+
+    async def low_tau(
+        conn,
+    ):  # tau mặc định 0.35 sẽ từ chối 0.31 và plan từ chối không có steps
+        return 0.1
+
+    env.setattr(chat_mod, "refusal_tau", low_tau)
     with Gateway() as gw:
         gw.plan_reply = ONE
         ask(modular)
