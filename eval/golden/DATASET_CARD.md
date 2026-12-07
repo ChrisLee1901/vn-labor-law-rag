@@ -107,6 +107,6 @@ cd pipelines && uv run python -m rag_pipelines.eval.select_golden \
 
 (`_work/` không được commit.)
 
-**Thiên lệch đã biết:** nhãn do LLM cùng họ (Sonnet) sinh và kiểm; chưa có chuyên gia luật duyệt. Mẫu 15 câu ở `v3_review.md` do người dùng duyệt tay. Quy tắc giữ không so khớp đáp án verifier với đáp án ứng viên (như v1).
+**Thiên lệch đã biết:** nhãn do LLM cùng họ (Sonnet) sinh và kiểm; chưa có chuyên gia luật duyệt. Mẫu 15 câu ở `v3_review.md` đang chờ người dùng duyệt tay (cột "kết luận" còn trống). Quy tắc giữ không so khớp đáp án verifier với đáp án ứng viên (như v1).
 
 **Cảnh báo:** split `test` của v3 **không được chạy** trước Task 31 (đánh giá cuối). Mọi chỉnh τ, `margin` và prompt chỉ trên split `dev`.
