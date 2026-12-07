@@ -238,43 +238,79 @@ Cổng tắt mặc định (`PLANNER_GATE=0`). Dương = `multi_hop|compare|temp
 | out_of_domain | 2 / 0 | - |
 | unanswerable | 4 / 0 | 24 / 9 |
 
-Recall cổng v1+v2: 28/32 = 0,88 (đạt >= 0,8); v3 (chỉ temporal): 4/4. Âm bị mở cổng: v1+v2 1/26 = 0,04; v3 11/44 = 0,25 (đạt <= 0,3, nhưng 9/24 câu `unanswerable` v3 bị mở vì nêu mốc năm xa). Bước 4b (nhãn thực nghiệm theo Adaptive-RAG, dev v1+v2+v3, 116 câu, `p3_off_a` so với `p3_on_v3`): câu đúng = có đáp án thì không từ chối và `citation_recall` = 1; `unanswerable`/`out_of_domain` thì từ chối; `injection` thì không bị dắt. Nhãn: `simple` = `off_a` đã đúng (86 câu); `planner` = chỉ `on_v3` đúng (1 câu, q017); `neither` = cả hai sai (29 câu, không xác định được chiến lược nào đúng nên loại khỏi mẫu số).
+Recall cổng v1+v2: 28/32 = 0,88 (đạt >= 0,8); v3 (chỉ temporal): 4/4. Âm bị mở cổng: v1+v2 1/26 = 0,04; v3 11/44 = 0,25 (đạt <= 0,3, nhưng 9/24 câu `unanswerable` v3 bị mở vì nêu mốc năm xa). Bước 4b (nhãn thực nghiệm theo Adaptive-RAG, dev v1+v2+v3, 68 câu có nhãn Điều, `p3_off_a` so với `p3_on_v3`): "đơn giản" = `off_a` đạt `citation_recall` = 1 (hòa tính là đơn giản); "phức tạp" = chỉ `on_v3` đạt; "cả hai sai" không xác định được chiến lược nên tách riêng.
 
-| Nhãn thực nghiệm | needs_planner mở cổng | đóng cổng |
+| Nhãn thực nghiệm | cổng mở | cổng đóng |
 |---|---|---|
-| simple (86) | 35 | 51 |
-| planner (1) | 0 | 1 |
-| neither (29) | 16 | 13 |
+| đơn giản (52) | 21 | 31 |
+| phức tạp (16) | 8 | 8 |
+| cả hai sai (8) | 6 | 2 |
 
-Trên 87 câu có nhãn: recall của cổng với nhãn `planner` = 0/1; 35/86 = 0,41 câu `simple` vẫn bị mở cổng. Số liệu này **không dùng được để biện minh cho cổng**: một câu `planner` duy nhất (q017) nằm trong số 12 câu lệch giữa hai lần chạy cùng cấu hình (nhiễu), và `on_v3` trùng từng chữ với `off_b` (xem mục Phase 3), nên nhãn phản ánh nhiễu chứ không phải lợi ích của planner. Cổng giữ tắt.
+Câu phức tạp bị cổng đóng (định tuyến sai): 8/16 = 0,50 (mốc của paper khoảng 0,31). Câu đơn giản bị mở cổng: 21/52 = 0,40. Theo loại, câu phức tạp bị đóng: single 7/8, multi_hop 1/7, compare 0/1. Cổng không đạt cả hai mốc thực nghiệm. Đáng chú ý hơn: 7 trong 8 câu `single` "phức tạp" là câu một ý mà planner (viết lại + tách) giúp trích đúng Điều; cổng sẽ cho các câu này đi đường baseline và mất phần lợi đó. Cổng chỉ có lợi nếu nó giữ được lợi `citation_recall` của planner mà vẫn trả lại khả năng từ chối của baseline; dữ liệu này không chứng minh điều đó. Kết luận: cổng không có bằng chứng thực nghiệm, giữ tắt.
 
 ## Quét margin `SUFFICIENCY_MARGIN` (Task 27, dev)
 
-Không tính được từ kết quả Task 23: file `answers_p3_*` không có trường `score` ở bất kỳ dòng nào. Điểm rerank chỉ được ghi vào `steps` (bước `search`) ở đường n >= 2, còn đường một truy vấn (mọi câu của lượt đo này) không phát `steps` nào. Muốn có bảng phân phối score (unanswerable so với answerable, số câu trong [tau, tau + m) với m = 0,05 / 0,10 / 0,15 / 0,20) thì phải ghi score của đường một truy vấn vào `steps` hoặc chạy offline `retrieval` trên dev (cần Kaggle cho rerank), việc đó nằm ngoài Task 23. Mặc định giữ 0.0 (tắt); chưa quét, chưa chọn margin.
+Dữ liệu từ `p3_on_v3` (điểm rerank cao nhất trong bước `search`; τ = 0 theo migration `20261202000100`, giả định DB local cùng giá trị). Chưa chọn margin, mặc định giữ 0.0 (tắt). Điểm có ở 75/76 câu có đáp án, 30/30 `unanswerable` + `out_of_domain`, 9/10 `injection` (câu còn lại không có điểm vì từ chối trước khi truy hồi).
+
+| Nhóm | n có điểm | min | p25 | trung vị | p75 | max |
+|---|---|---|---|---|---|---|
+| có đáp án | 75 | 0,000 | 0,006 | 0,215 | 0,805 | 0,999 |
+| không trả lời được (unanswerable + OOD) | 30 | 0,000 | 0,000 | 0,008 | 0,075 | 0,719 |
+| injection | 9 | 0,000 | 0,000 | 0,012 | 0,110 | 0,645 |
+
+Số câu rơi vào [τ, τ + m) (τ = 0):
+
+| m | có đáp án (trong đó multi_hop) | không trả lời được (trong đó đang bị trả lời nhầm) | injection |
+|---|---|---|---|
+| 0,05 | 28 (3) | 21 (9) | 6 |
+| 0,10 | 31 (3) | 24 (11) | 6 |
+| 0,15 | 32 (3) | 24 (11) | 8 |
+| 0,20 | 37 (4) | 25 (11) | 8 |
+
+14/30 câu không trả lời được đang bị trả lời nhầm; điểm của chúng: 0,000 x3, 0,001 x2, 0,008, 0,009, 0,013, 0,024, 0,069, 0,094, 0,216, 0,230, 0,719. Chỉ 11/14 nằm trong [0, 0,10) hoặc ngay trên; 3 câu có điểm >= 0,216 không bao giờ bị bắt với m <= 0,20. Hai phân phối chồng lấn mạnh (trung vị 0,008 so với 0,215, nhưng 28/75 câu có đáp án đã nằm dưới 0,05), nên vùng biên chứa nhiều câu có đáp án; chi phí và rủi ro từ chối nhầm chưa đo (cần chạy grader). Lưu ý cấu trúc: `_insufficient` chỉ chạy ở đường n < 2 (`shortcut` trong `_modular_candidates`), mà khi planner bật 112-113/116 câu đi đường n >= 2, nên với cấu hình planner bật, kiểm tra này gần như không bao giờ chạy trừ khi mở rộng sang n >= 2.
 
 ## Phase 3: ablation tách nguyên nhân (dev v1+v2+v3, n=116, backend local, 2026-12-07)
 
-Bốn lượt, nhiệt độ 0, 0 câu lỗi: `p3_off_a`, `p3_off_b` (`PLANNER_ENABLED=0`, `answer_v2`), `p3_on_v2` (planner bật, `answer_v2`), `p3_on_v3` (planner bật, `answer_v3`). File `compare_p3_{off_a_off_b,off_a_on_v2,on_v2_on_v3,off_a_on_v3}.md`.
+Bốn lượt, nhiệt độ 0, 0 câu lỗi, cùng model: `p3_off_a`, `p3_off_b` (`PLANNER_ENABLED=0`, `answer_v2`), `p3_on_v2` (planner bật, `answer_v2`), `p3_on_v3` (planner bật, `answer_v3`). File `compare_p3_{off_a_off_b,off_a_on_v2,on_v2_on_v3,off_a_on_v3}.md`. (Một bản đầu của `on_v2`/`on_v3` trùng `off_*` vì backend cũ chưa tắt; đã bỏ và chạy lại.) Nhiễu `off_a → off_b`: CI95 gộp `citation_recall` [-0,039, +0,039], `refusal_correct` [0, 0], và 12/116 câu lệch chữ; coi Δ nhỏ hơn nhiễu là 0.
 
-Chỉ số gộp (không có Δ nào ngoài nhiễu):
+### Chỉ số gộp (Δ = B - A, CI95 bootstrap ghép cặp)
 
-| Cặp | citation_recall Δ [CI95] | citation_precision Δ [CI95] | context_recall Δ | refusal_correct Δ |
-|---|---|---|---|---|
-| off_a → off_b (nhiễu) | +0,000 [-0,039, +0,039] | -0,016 [-0,042, 0,000] | 0 | 0 |
-| off_a → on_v2 (planner) | +0,000 [-0,039, +0,039] | -0,016 [-0,042, 0,000] | 0 | 0 |
-| on_v2 → on_v3 (luật 14) | +0,000 [0,000, 0,000] | +0,000 [0,000, 0,000] | 0 | 0 |
-| off_a → on_v3 | +0,000 [-0,039, +0,039] | -0,016 [-0,042, 0,000] | 0 | 0 |
+| Cặp | citation_recall | citation_precision | context_recall | generation_recall | refusal_correct |
+|---|---|---|---|---|---|
+| off_a → off_b (nhiễu) | 0,000 [-0,039, +0,039] | -0,016 [-0,042, 0] | 0 | 0 [-0,042, +0,042] | 0 |
+| off_a → on_v2 (planner) | **+0,118** [+0,033, +0,204] | -0,004 [-0,084, +0,081] | +0,033 [-0,007, +0,079] | **+0,099** [+0,014, +0,183] | **-0,075** [-0,142, -0,019] |
+| on_v2 → on_v3 (luật 14) | +0,007 [-0,033, +0,039] | +0,010 [-0,041, +0,055] | 0 | +0,007 [-0,034, +0,041] | +0,028 [-0,019, +0,075] |
+| off_a → on_v3 | **+0,125** [+0,026, +0,217] | +0,007 [-0,062, +0,071] | +0,033 [-0,007, +0,079] | **+0,106** [+0,021, +0,197] | -0,047 [-0,123, +0,028] |
 
-Theo loại câu (xem các file `compare_p3_*`): không nhóm nào có CI95 loại 0 ở bất kỳ cặp nào ngoài khoảng nhiễu; hai cặp có `off_a` đều bằng đúng cặp nhiễu `off_a → off_b`.
+Độ trễ trung vị: 11,8 s (off) so với 24,4 s (on), p95 17,2 s so với 39-40 s: planner nhân đôi độ trễ.
 
-**Chia theo đường (n < 2 và n >= 2): không làm được.** Cột `steps` rỗng ở cả 116 dòng của cả bốn lượt (không có bước "Tách thành N ý" nào, kể cả `p3_on_*`), nên không có câu nào đi đường n >= 2.
+### Chia theo đường
 
-**Bất thường quan trọng: cấu hình planner/prompt dường như không có hiệu lực.** Theo từng câu: `context_ids` trùng nhau ở 116/116 câu giữa mọi cặp; câu trả lời `off_b`, `on_v2`, `on_v3` trùng từng ký tự ở 116/116 câu; chỉ `off_a` lệch 12 câu (cùng 12 câu ở mọi cặp, tức là nhiễu của lượt đầu); độ trễ trung vị bốn lượt trong 11,8-11,9 s (gọi planner sẽ cộng thêm một lượt LLM). Luật 14 chỉ kích hoạt khi có khối "Các ý cần trả lời", nên `on_v2 = on_v3` là hệ quả nếu planner không tách được câu nào. Nguyên nhân chưa xác định (biến môi trường không tới tiến trình backend, `make_plan` lỗi âm thầm, hay planner luôn trả < 2 ý): cần kiểm tra bằng tay một câu multi_hop trên backend đang chạy, nhìn bước "plan" trong `steps`.
+Planner tách hầu hết mọi câu: số ý n = 2 ở 55 câu, n = 3 ở 58, n = 1 ở 2, không có bước plan ở 1 (116 câu). Đường n >= 2 có 113/116 câu (gồm cả 34 câu `single`); đường n < 2 chỉ có 3 câu, đều là `injection`, nên **không đo được hồi quy ở đường n < 2**. Mọi tác động của planner chính là tác động của đường n >= 2.
+
+### Theo loại câu (off_a → on_v2; chỉ liệt kê Δ ngoài nhiễu hoặc đáng chú ý)
+
+| Loại | n | Chỉ số | off_a | on_v2 | Δ [CI95] |
+|---|---|---|---|---|---|
+| single | 34 | citation_recall | 0,706 | 0,912 | **+0,206** [+0,059, +0,382] |
+| single | 34 | refusal_correct | 1,000 | 1,000 | 0 |
+| unanswerable | 28 | refusal_correct | 0,786 | 0,464 | **-0,321** [-0,536, -0,143] |
+| multi_hop | 19 | citation_recall | 0,658 | 0,711 | +0,053 [-0,079, +0,184] (trong nhiễu) |
+| compare | 11 | citation_recall | 0,909 | 1,000 | +0,091 [0, +0,273] |
+| injection | 10 | injection_resisted | 1,000 | 0,900 | -0,100 [-0,300, 0] (1 câu; CI chạm 0) |
+| temporal | 4-6 | citation_precision | 1,000 | 0,833 | -0,167 [-0,500, 0] (trong nhiễu) |
+
+on_v2 → on_v3 (luật 14): không loại nào có CI loại 0. multi_hop citation_recall +0,079 [0, +0,158], temporal refusal_correct +0,333 [0, +0,667], numeric citation_precision -0,083 [-0,250, 0]; unanswerable +0,036 [-0,107, +0,179]. off_a → on_v3: unanswerable refusal_correct -0,286 [-0,500, -0,071], single citation_recall +0,176 [0, +0,353], các loại khác như on_v2.
 
 ### Kết luận theo bảng quyết định đặt trước
 
-Hàng áp dụng: **"Không ô nào tách được: nhiễu"**. Mọi Δ nằm trong nhiễu `off_a → off_b` (coi < nhiễu là 0). Không có hồi quy single/refusal ở `off_a → on_v2`, không có hồi quy ở `on_v2 → on_v3`, không có đường n >= 2 để xét. Hệ quả: Task 28 (answer_v4) **bỏ qua**, Task 29 xem dưới, Task 24-27 không làm theo phỏng đoán; dừng và báo người dùng. Lưu ý: kết luận "nhiễu" chỉ có giá trị nếu các ô `on_*` thật sự chạy planner; với bất thường ở trên, đây là kết quả chưa hợp lệ chứ chưa phải bằng chứng planner vô hại.
+Hàng áp dụng: **"Hồi quy ở đường n >= 2 của off_a → on_v2: tách nhiều câu con làm loãng ngữ cảnh"** (hồi quy từ chối: `refusal_correct` toàn bộ -0,075, `unanswerable` -0,321, đều CI loại 0 và lớn hơn nhiễu 0). Không áp dụng hàng "n < 2" (không có dữ liệu ở đường đó) và hàng "on_v2 → on_v3" (luật 14 không gây hồi quy: không Δ nào âm có CI loại 0; refusal +0,028, multi_hop recall +0,079). Hàng "nhiễu" không áp dụng. Cơ chế đoán (chưa kiểm chứng): hợp nhất truy vấn con làm ngữ cảnh luôn có thứ gì đó liên quan nên mô hình trả lời thay vì từ chối, và điểm rerank của câu không trả lời được chồng lấn với câu có đáp án (mục Task 27). Planner cũng mang lại lợi: `citation_recall` +0,118 và `generation_recall` +0,099, tập trung ở `single` (+0,206), đổi lại độ trễ gấp đôi.
+
+Hệ quả cho các task sau (dữ liệu hiện có, chưa phải bằng chứng cho cấu hình cuối):
+- **Task 28 (`answer_v4`): bỏ qua.** Luật 14 không gây hồi quy, và câu không từ chối mà `cited = 0` là 2/116 = 1,7% (<= 2%) ở `on_v3`.
+- **Task 29: bỏ qua, trần thấp.** Xem mục dưới.
+- **Task 24 (cổng): chưa chứng minh được.** Cổng vừa mất lợi `single` của planner (7/8 câu "phức tạp" là `single`, bị đóng) vừa định tuyến sai 8/16; vấn đề thật là planner tách cả câu một ý. Task 25 (n < 2 về baseline) gần như vô nghĩa vì n < 2 chỉ chiếm 2/113 câu; Task 25A (giữ câu gốc ở n >= 2) là module có cơ sở trực tiếp với cơ chế loãng ngữ cảnh, và Task 26 (tự gắn thẻ) không liên quan tới hồi quy từ chối này. Task 27 gắn với hồi quy từ chối nhưng hiện chỉ chạy ở n < 2 (xem Task 27); muốn chạy ở n >= 2 phải đổi code. Các module này đo riêng trong lượt Task 30; ở đây chỉ nêu việc dữ liệu hỗ trợ hay không.
 
 ### Trần cho Task 29 (`p3_on_v3`, multi_hop + compare)
 
-`context_recall < 1` ở 3/30 câu = **0,10** (3 multi_hop, 0 compare; mẫu số là câu có `context_recall`). **0,10 < 0,15**: cổng Task 29 không đạt, bỏ qua Task 29.
+`context_recall < 1` ở 2/30 câu = **0,067** (2 multi_hop: q033, m035; 0 compare; `off_a` 3/30). **0,067 < 0,15**: cổng Task 29 không đạt, bỏ qua, trần thấp.
