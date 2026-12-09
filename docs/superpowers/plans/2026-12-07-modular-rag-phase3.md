@@ -74,15 +74,15 @@ Plan này không có design spec riêng: nó thực hiện các phương án ng�
 - Produces: `prompt_version() -> str` (đọc `get_settings().ANSWER_PROMPT`, ném `ValueError` nếu file `prompts/<tên>.md` không tồn tại); `build_messages(...)` giữ chữ ký cũ nhưng nạp system prompt theo `prompt_version()` (lru_cache theo tên). Bước steps `{"step": "search", "detail": str, "score": float | None}` với `score` = điểm rerank cao nhất trước ngưỡng τ. Dòng kết quả `answer_eval` có `steps: list[dict]` (rỗng khi không có part `data-steps`), không tính vào chỉ số.
 - Consumes: `Settings`, `get_settings`, `data_steps` của `app/stream.py`.
 
-- [ ] **Step 1: Viết test hỏng**
+- [x] **Step 1: Viết test hỏng**
   - `test_prompt_version_follows_setting`: đặt `ANSWER_PROMPT=answer_v2`, `build_messages(...)[0]["content"]` không chứa `"Các ý cần trả lời"`; với `answer_v3` thì chứa.
   - `test_prompt_version_unknown_raises`: `ANSWER_PROMPT=answer_v99` → `ValueError`.
   - `test_search_step_carries_top_rerank` (trong `test_chat_modular.py`): với candidates có `rerank` 0,31 và 0,12, bước `search` có `score == 0.31`; không có rerank thì `score is None`.
   - `test_parse_stream_keeps_steps` (answer_eval): dòng SSE `data-steps` có hai bước → `StreamResult.steps` có hai phần tử, dòng kết quả có `steps`.
-- [ ] **Step 2: Chạy, xác nhận hỏng:** `cd backend && uv run pytest tests/llm/test_prompt.py tests/api/test_chat_modular.py -q` và `cd pipelines && uv run pytest tests/test_answer_eval.py -q`.
-- [ ] **Step 3: Cài đặt** theo Interfaces. Gọi `prompt_version()` ở mọi nơi trước đây dùng `PROMPT_VERSION` (`grep -rn PROMPT_VERSION backend pipelines`). Điểm rerank lấy bằng cùng công thức `should_refuse` (`max` của `c.rerank is not None`).
-- [ ] **Step 4: Chạy test, xác nhận xanh** (cùng lệnh), thêm `uv run ruff check . && uv run pyright` trong `backend/`.
-- [ ] **Step 5: Commit** `feat(eval): prompt switch, steps and rerank score in eval rows`.
+- [x] **Step 2: Chạy, xác nhận hỏng:** `cd backend && uv run pytest tests/llm/test_prompt.py tests/api/test_chat_modular.py -q` và `cd pipelines && uv run pytest tests/test_answer_eval.py -q`.
+- [x] **Step 3: Cài đặt** theo Interfaces. Gọi `prompt_version()` ở mọi nơi trước đây dùng `PROMPT_VERSION` (`grep -rn PROMPT_VERSION backend pipelines`). Điểm rerank lấy bằng cùng công thức `should_refuse` (`max` của `c.rerank is not None`).
+- [x] **Step 4: Chạy test, xác nhận xanh** (cùng lệnh), thêm `uv run ruff check . && uv run pyright` trong `backend/`.
+- [x] **Step 5: Commit** `feat(eval): prompt switch, steps and rerank score in eval rows`.
 
 ---
 
@@ -112,14 +112,14 @@ Dev có 24 `unanswerable` (cộng 4 của v1 là 28) vì Task 27 chọn `margin`
 - Consumes: `load_golden`, `valid_ids`, `question_key`, `MAX_JACCARD` từ `golden_schema`/`app.legal.normalize`.
 - Produces: file v3 chạy được bằng `--golden eval/golden/v1.jsonl eval/golden/v2.jsonl eval/golden/v3.jsonl --split dev|test`.
 
-- [ ] **Step 1: Viết test hỏng** `test_golden_v3.py`:
+- [x] **Step 1: Viết test hỏng** `test_golden_v3.py`:
   - `test_v3_loads_and_counts`: `load_golden` đọc được; đếm (split, type) đúng bảng quota.
   - `test_v3_ids_unique_across_v1_v2_v3`; `test_v3_no_near_duplicate_of_v1_v2` (Jaccard theo `question_key` ≤ `MAX_JACCARD`).
   - `test_v3_gold_ids_exist_in_corpus` (`valid_ids`); loại `NO_GOLD` có `gold == []`.
-- [ ] **Step 2: Chạy, xác nhận hỏng** (`FileNotFoundError`).
-- [ ] **Step 3: Sinh và kiểm** bằng subagent (Claude, offline) theo DATASET_CARD, `source_quote` nguyên văn. `[USER]`: duyệt tay mẫu 15 câu trong `v3_review.md`, ưu tiên `unanswerable`. Câu nào bị loại thì thay, không đụng quota.
-- [ ] **Step 4: Chạy test xanh:** `cd pipelines && uv run pytest tests/test_golden_v3.py -q`.
-- [ ] **Step 5: Commit** `eval: golden v3 (single, unanswerable, injection, temporal)`. **Không chạy split test v3 ở bất kỳ task nào trước Task 31.**
+- [x] **Step 2: Chạy, xác nhận hỏng** (`FileNotFoundError`).
+- [x] **Step 3: Sinh và kiểm** bằng subagent (Claude, offline) theo DATASET_CARD, `source_quote` nguyên văn. `[USER]`: duyệt tay mẫu 15 câu trong `v3_review.md`, ưu tiên `unanswerable`. Câu nào bị loại thì thay, không đụng quota.
+- [x] **Step 4: Chạy test xanh:** `cd pipelines && uv run pytest tests/test_golden_v3.py -q`.
+- [x] **Step 5: Commit** `eval: golden v3 (single, unanswerable, injection, temporal)`. **Không chạy split test v3 ở bất kỳ task nào trước Task 31.**
 
 ---
 
@@ -142,10 +142,10 @@ Hiệu `p3_on_v2 → p3_on_v3` = tác động riêng của luật 14. Mỗi lư�
 - Create: `eval/results/answers_p3_*_dev_<ngày>.json`, `compare_p3_*.md`
 - Modify: `eval/results/ABLATION.md` (mục "Phase 3: ablation tách nguyên nhân")
 
-- [ ] **Step 1 `[USER]`:** bật Kaggle, xác nhận `rag-pg` chạy (`docker ps`), gửi 3 câu khởi động không ghi trước mỗi lượt.
-- [ ] **Step 2:** chạy bốn lượt (mỗi lượt một cấu hình backend, cùng model, `--resume` nếu bị ngắt). Lệnh theo `docs/runbook-eval.md`, thêm `--golden eval/golden/v1.jsonl eval/golden/v2.jsonl eval/golden/v3.jsonl`.
-- [ ] **Step 3:** `--compare` các cặp `off_a→off_b` (nhiễu), `off_a→on_v2`, `on_v2→on_v3`, `off_a→on_v3`. Chia nhỏ theo đường (đọc `steps`: có "Tách thành N ý" với N ≥ 2 hay không) và theo loại câu.
-- [ ] **Step 4: Ghi kết luận vào ABLATION.md**, theo bảng quyết định đặt trước:
+- [x] **Step 1 `[USER]`:** bật Kaggle, xác nhận `rag-pg` chạy (`docker ps`), gửi 3 câu khởi động không ghi trước mỗi lượt.
+- [x] **Step 2:** chạy bốn lượt (mỗi lượt một cấu hình backend, cùng model, `--resume` nếu bị ngắt). Lệnh theo `docs/runbook-eval.md`, thêm `--golden eval/golden/v1.jsonl eval/golden/v2.jsonl eval/golden/v3.jsonl`.
+- [x] **Step 3:** `--compare` các cặp `off_a→off_b` (nhiễu), `off_a→on_v2`, `on_v2→on_v3`, `off_a→on_v3`. Chia nhỏ theo đường (đọc `steps`: có "Tách thành N ý" với N ≥ 2 hay không) và theo loại câu.
+- [x] **Step 4: Ghi kết luận vào ABLATION.md**, theo bảng quyết định đặt trước:
 
 | Quan sát (CI95 loại 0 và lớn hơn nhiễu) | Kết luận | Việc làm tiếp |
 |---|---|---|
@@ -154,8 +154,8 @@ Hiệu `p3_on_v2 → p3_on_v3` = tác động riêng của luật 14. Mỗi lư�
 | Hồi quy ở đường n ≥ 2 của `off_a→on_v2` | Tách nhiều câu con làm loãng ngữ cảnh | Task 24 (chỉ cho planner khi thật cần) |
 | Không ô nào tách được | Nhiễu | Dừng, báo người dùng, không làm Task 24–29 theo phỏng đoán |
 
-- [ ] **Step 5: Đo trần cho Task 29:** trên `p3_on_v3`, tỷ lệ câu multi_hop + compare có `context_recall < 1`. Ghi số vào ABLATION.md.
-- [ ] **Step 6: Commit** `eval: phase 3 cause-isolation ablation (dev)`.
+- [x] **Step 5: Đo trần cho Task 29:** trên `p3_on_v3`, tỷ lệ câu multi_hop + compare có `context_recall < 1`. Ghi số vào ABLATION.md.
+- [x] **Step 6: Commit** `eval: phase 3 cause-isolation ablation (dev)`.
 
 ---
 
@@ -171,16 +171,16 @@ Hiệu `p3_on_v2 → p3_on_v3` = tác động riêng của luật 14. Mỗi lư�
 - Produces: `needs_planner(question: str, history: list[dict]) -> bool`. True khi có lượt user trước (planner đang thay `condense`), hoặc câu hỏi nêu ≥ 2 mốc thời gian (`extract_as_ofs`), hoặc ≥ 2 tham chiếu văn bản/Điều khác nhau (`extract_refs`), hoặc có từ khóa so sánh ("so sánh", "khác nhau", "khác gì", "giữa … và"), hoặc ≥ 2 dấu hỏi, hoặc dài hơn 220 ký tự. Còn lại False.
 - Consumes: `extract_as_ofs`, `extract_refs`, `make_plan`.
 
-- [ ] **Step 1: Viết test hỏng**
+- [x] **Step 1: Viết test hỏng**
   - `test_needs_planner_signals`: mỗi tín hiệu trên có một câu ví dụ → True; một câu đơn kiểu "Nghỉ thai sản được bao nhiêu tháng?" → False.
   - `test_needs_planner_follow_up_turn`: có history user → True.
   - `test_gate_closed_skips_planner` (chat): `PLANNER_ENABLED=1`, `PLANNER_GATE=1`, câu đơn → `make_plan` không được gọi, luồng giống `PLANNER_ENABLED=0` (cùng truy vấn truyền vào `retrieve`, không có bước `plan`).
   - `test_gate_open_runs_planner`: câu so sánh → `make_plan` được gọi.
-- [ ] **Step 2: Chạy, xác nhận hỏng.**
-- [ ] **Step 3: Cài đặt** `needs_planner` thuần hàm, không I/O. Ngưỡng 220 ký tự và danh sách từ khóa là hằng ở đầu file (có comment `shortcut:` vì là luật cố định).
-- [ ] **Step 4: Đo cổng trên golden dev (v1+v2+v3), không gọi mạng.** Thêm `test_gate_on_golden_dev` đọc golden, coi `multi_hop|compare|temporal` là dương: recall của cổng ≥ 0,8 và tỷ lệ câu `single|numeric|unanswerable|out_of_domain` bị mở cổng ≤ 0,3. Nếu không đạt, sửa luật rồi **kiểm tra lại bằng phần v3 dev** (không dùng v3 để viết luật). Ghi bảng nhầm lẫn vào ABLATION.md.
-- [ ] **Step 4b: Nhãn thực nghiệm theo Adaptive-RAG (sau Task 23, không gọi mạng).** Từ `p3_off_a` và `p3_on_v3`, gán mỗi câu có nhãn Điều: "đơn giản" nếu baseline đã đạt `citation_recall == 1` (hòa thì coi là đơn giản), "phức tạp" nếu chỉ cấu hình planner đạt. Báo: tỷ lệ câu phức tạp bị cổng đóng (định tuyến sai; mốc tham chiếu của paper là khoảng 31%), tỷ lệ câu đơn giản bị mở cổng, theo từng loại. Cổng không đạt cả hai mốc (type và thực nghiệm) thì ghi vào ABLATION.md và coi cổng là không có bằng chứng. Không có tầng "không truy hồi".
-- [ ] **Step 5: Chạy test xanh + ruff + pyright; commit** `feat(chat): complexity gate for planner (off by default)`.
+- [x] **Step 2: Chạy, xác nhận hỏng.**
+- [x] **Step 3: Cài đặt** `needs_planner` thuần hàm, không I/O. Ngưỡng 220 ký tự và danh sách từ khóa là hằng ở đầu file (có comment `shortcut:` vì là luật cố định).
+- [x] **Step 4: Đo cổng trên golden dev (v1+v2+v3), không gọi mạng.** Thêm `test_gate_on_golden_dev` đọc golden, coi `multi_hop|compare|temporal` là dương: recall của cổng ≥ 0,8 và tỷ lệ câu `single|numeric|unanswerable|out_of_domain` bị mở cổng ≤ 0,3. Nếu không đạt, sửa luật rồi **kiểm tra lại bằng phần v3 dev** (không dùng v3 để viết luật). Ghi bảng nhầm lẫn vào ABLATION.md.
+- [x] **Step 4b: Nhãn thực nghiệm theo Adaptive-RAG (sau Task 23, không gọi mạng).** Từ `p3_off_a` và `p3_on_v3`, gán mỗi câu có nhãn Điều: "đơn giản" nếu baseline đã đạt `citation_recall == 1` (hòa thì coi là đơn giản), "phức tạp" nếu chỉ cấu hình planner đạt. Báo: tỷ lệ câu phức tạp bị cổng đóng (định tuyến sai; mốc tham chiếu của paper là khoảng 31%), tỷ lệ câu đơn giản bị mở cổng, theo từng loại. Cổng không đạt cả hai mốc (type và thực nghiệm) thì ghi vào ABLATION.md và coi cổng là không có bằng chứng. Không có tầng "không truy hồi".
+- [x] **Step 5: Chạy test xanh + ruff + pyright; commit** `feat(chat): complexity gate for planner (off by default)`.
 
 ---
 
@@ -193,14 +193,14 @@ Hiệu `p3_on_v2 → p3_on_v3` = tác động riêng của luật 14. Mỗi lư�
 
 **Hành vi:** khi bật và `len(qplan.sub_questions) < 2`: coi như không có `qplan` (không viết lại bằng `legal_query`, không khối "Các ý", không bước `plan`, không `sub_questions` trong meta). Truy vấn tìm kiếm là câu gốc ở lượt 1, là `qplan.standalone` từ lượt 2 (thay cho `condense`, tiết kiệm một lần gọi).
 
-- [ ] **Step 1: Viết test hỏng**
+- [x] **Step 1: Viết test hỏng**
   - `test_n1_fallback_matches_planner_off_turn1`: planner trả 1 câu con, turn 1 → `retrieve` được gọi một lần với câu gốc; messages cho LLM không có "Các ý cần trả lời"; `steps` không có `plan`.
   - `test_n1_fallback_uses_standalone_on_followup`: turn 2 → `retrieve` nhận `standalone`; `condense_messages` không được gọi.
   - `test_n1_fallback_planner_failure_equals_off`: `make_plan` trả None → kết quả giống hệt `PLANNER_ENABLED=0`.
   - `test_n2_unaffected`: planner trả 2 câu con → vẫn đi `_modular_candidates`.
-- [ ] **Step 2: Chạy, xác nhận hỏng.**
-- [ ] **Step 3: Cài đặt** trong `build_plan`, ngay sau khi có `qplan`: nhánh `if qplan and n1_fallback and len(qplan.sub_questions) < 2:` đặt `search_q` rồi `qplan = None`.
-- [ ] **Step 4: Chạy test xanh + ruff + pyright; commit** `feat(chat): fall back to baseline path when planner returns one sub-question`.
+- [x] **Step 2: Chạy, xác nhận hỏng.**
+- [x] **Step 3: Cài đặt** trong `build_plan`, ngay sau khi có `qplan`: nhánh `if qplan and n1_fallback and len(qplan.sub_questions) < 2:` đặt `search_q` rồi `qplan = None`.
+- [x] **Step 4: Chạy test xanh + ruff + pyright; commit** `feat(chat): fall back to baseline path when planner returns one sub-question`.
 
 ---
 
@@ -215,13 +215,13 @@ Hiệu `p3_on_v2 → p3_on_v3` = tác động riêng của luật 14. Mỗi lư�
 
 **Hành vi:** khi bật và n ≥ 2: `queries = [plan.standalone, *subs]` (bỏ trùng, giữ thứ tự), vẫn tuân `MAX_RETRIEVE_CALLS`; `merge_slots` cho câu gốc một chỗ như các câu con. Bước `search` ghi đúng số truy vấn thực chạy.
 
-- [ ] **Step 1: Viết test hỏng**
+- [x] **Step 1: Viết test hỏng**
   - `test_keep_original_adds_standalone_query`: planner trả 2 câu con → `retrieve_many` nhận 3 truy vấn, truy vấn đầu là `standalone`.
   - `test_keep_original_dedups_and_respects_cap`: `standalone` trùng một câu con thì không thêm; tổng số lần gọi không vượt `MAX_RETRIEVE_CALLS` với 3 mốc ngày.
   - `test_keep_original_off_unchanged`: tắt thì giống hệt hành vi cũ.
   - `test_keep_original_not_applied_n1`: n < 2 không đổi.
-- [ ] **Step 2: Chạy, xác nhận hỏng; Step 3: cài đặt; Step 4: chạy xanh + ruff + pyright.**
-- [ ] **Step 5: Commit** `feat(chat): keep the original question as a query on the multi-subquestion path`.
+- [x] **Step 2: Chạy, xác nhận hỏng; Step 3: cài đặt; Step 4: chạy xanh + ruff + pyright.**
+- [x] **Step 5: Commit** `feat(chat): keep the original question as a query on the multi-subquestion path`.
 
 ---
 
@@ -239,14 +239,14 @@ Hiệu `p3_on_v2 → p3_on_v3` = tác động riêng của luật 14. Mỗi lư�
 - Produces: `infer_citations(answer: str, sources: list[SourceDoc]) -> list[str]`. Trả `[]` nếu câu trả lời đã có thẻ `[S#]` hợp lệ hoặc là câu từ chối. Ngược lại: với mỗi "Điều N" trong văn xuôi, nếu **đúng một** nguồn không phải phụ lục có `article == N` thì lấy `sid` của nó; giữ thứ tự xuất hiện, bỏ trùng.
 - `event_stream`: khi `CITE_INFER` bật, `plan.mode == "rag"` và `infer_citations` khác rỗng, phát thêm `text-delta` `"\n\nCăn cứ: [S2, S4]"` trước `text_end`; thêm `meta["cite_inferred"] = True`.
 
-- [ ] **Step 1: Viết test hỏng**
+- [x] **Step 1: Viết test hỏng**
   - `test_infer_unique_article`: câu nêu "Điều 31", chỉ `S2` mang số 31 → `["S2"]`.
   - `test_infer_skips_ambiguous`: hai nguồn cùng số Điều → không gắn.
   - `test_infer_noop_when_already_cited` và `test_infer_noop_on_refusal`.
   - `test_stream_appends_inferred_tag_before_text_end` và `test_stream_no_append_when_flag_off`.
-- [ ] **Step 2: Chạy, xác nhận hỏng.**
-- [ ] **Step 3: Cài đặt** dùng lại regex `_ARTICLE` và `is_appendix_id` có sẵn; không gọi LLM.
-- [ ] **Step 4: Chạy test xanh + ruff + pyright; commit** `feat(chat): infer source tags for unambiguously named articles`.
+- [x] **Step 2: Chạy, xác nhận hỏng.**
+- [x] **Step 3: Cài đặt** dùng lại regex `_ARTICLE` và `is_appendix_id` có sẵn; không gọi LLM.
+- [x] **Step 4: Chạy test xanh + ruff + pyright; commit** `feat(chat): infer source tags for unambiguously named articles`.
 - Ghi chú đo: so sánh kèm citation_precision. Tài liệu phải nói rõ thẻ nào là tự gắn.
 
 ---
@@ -265,17 +265,17 @@ Hiệu `p3_on_v2 → p3_on_v3` = tác động riêng của luật 14. Mỗi lư�
 - Produces: `in_borderline_zone(candidates: list[Candidate], tau: float, margin: float) -> bool`: True khi có điểm rerank và `tau <= max < tau + margin`. Khi True (và online, margin > 0), `build_plan` gọi `grade(gw, [search_q], docs)` có sẵn (timeout 10 s); nếu `g is not None and g.missing == [0]` thì từ chối, thêm bước `{"step": "check", "detail": "Nguồn chưa đủ để trả lời"}`. `g is None` (lỗi/timeout) giữ nguyên là trả lời.
 - Consumes: `grade`, `should_refuse`, `Candidate.rerank`.
 
-- [ ] **Step 1: Viết test hỏng**
+- [x] **Step 1: Viết test hỏng**
   - `test_borderline_zone_bounds`: max = tau → True; max = tau + margin → False; không rerank → False.
   - `test_sufficiency_refuses_when_grader_says_missing`; `test_sufficiency_answers_when_grader_none` (timeout); `test_sufficiency_skipped_outside_zone` (grader không được gọi); `test_sufficiency_off_by_default`.
   - **Chiều ngược (over-abstention):** `test_sufficiency_answers_when_covered` (grader trả `missing=[]` → vẫn trả lời).
-- [ ] **Step 2: Chạy, xác nhận hỏng.**
-- [ ] **Step 3: Cài đặt.** Chọn `margin` từ điểm `score` đã ghi ở Task 23: quét margin trên dev (28 câu `unanswerable`, hơn 90 câu có đáp án), chọn giá trị tối đa hóa `refusal_correct` của câu `unanswerable` sao cho câu có đáp án không bị từ chối thêm (đo riêng nhóm multi_hop). Với mỗi margin báo ba số: tỷ lệ câu không trả lời được bị bắt, tỷ lệ câu có đáp án bị từ chối nhầm, số câu rơi vào vùng biên (chi phí gọi grader thêm). Ghi bảng quét vào ABLATION.md. Không có margin nào thỏa thì ghi "không đạt" và bỏ module. Biến thể "sinh lại câu trả lời rồi so sánh" (CF-quality) không làm: gấp đôi độ trễ.
-- [ ] **Step 4: Chạy test xanh + ruff + pyright; commit** `feat(chat): grader sufficiency check in the borderline rerank zone`.
+- [x] **Step 2: Chạy, xác nhận hỏng.**
+- [x] **Step 3: Cài đặt.** Chọn `margin` từ điểm `score` đã ghi ở Task 23: quét margin trên dev (28 câu `unanswerable`, hơn 90 câu có đáp án), chọn giá trị tối đa hóa `refusal_correct` của câu `unanswerable` sao cho câu có đáp án không bị từ chối thêm (đo riêng nhóm multi_hop). Với mỗi margin báo ba số: tỷ lệ câu không trả lời được bị bắt, tỷ lệ câu có đáp án bị từ chối nhầm, số câu rơi vào vùng biên (chi phí gọi grader thêm). Ghi bảng quét vào ABLATION.md. Không có margin nào thỏa thì ghi "không đạt" và bỏ module. Biến thể "sinh lại câu trả lời rồi so sánh" (CF-quality) không làm: gấp đôi độ trễ.
+- [x] **Step 4: Chạy test xanh + ruff + pyright; commit** `feat(chat): grader sufficiency check in the borderline rerank zone`.
 
 ---
 
-### Task 28 (có điều kiện): `answer_v4`
+### Task 28 (có điều kiện): `answer_v4` — BỎ QUA: luật 14 vô hại, cited=0 chỉ 1,7%, không cần prompt mới.
 
 **Chỉ làm khi** Task 23 cho thấy luật 14 gây hồi quy, hoặc sau Task 26 vẫn còn > 2% câu không từ chối mà `cited = 0`.
 
@@ -284,13 +284,13 @@ Hiệu `p3_on_v2 → p3_on_v3` = tác động riêng của luật 14. Mỗi lư�
 - Modify: `backend/app/config.py` (không đổi mặc định; chọn bằng `ANSWER_PROMPT=answer_v4`)
 - Test: `backend/tests/llm/test_prompt.py`
 
-- [ ] **Step 1: Test hỏng** `test_answer_v4_loads_and_has_citation_rule`: `ANSWER_PROMPT=answer_v4` nạp được, chứa chuỗi `"[S#]"` và không chứa nguyên văn luật 14 cũ.
-- [ ] **Step 2: Chạy, xác nhận hỏng; Step 3: viết file; Step 4: chạy xanh.**
-- [ ] **Step 5: Commit** `feat(prompt): answer_v4 narrowed sub-question rule and per-claim tags`. Không sửa `answer_v2/v3`.
+- [-] **Step 1: Test hỏng** `test_answer_v4_loads_and_has_citation_rule`: `ANSWER_PROMPT=answer_v4` nạp được, chứa chuỗi `"[S#]"` và không chứa nguyên văn luật 14 cũ.
+- [-] **Step 2: Chạy, xác nhận hỏng; Step 3: viết file; Step 4: chạy xanh.**
+- [-] **Step 5: Commit** `feat(prompt): answer_v4 narrowed sub-question rule and per-claim tags`. Không sửa `answer_v2/v3`.
 
 ---
 
-### Task 29 (có điều kiện): mở rộng ngược theo tham chiếu chéo, xen kẽ xuôi/ngược
+### Task 29 (có điều kiện): mở rộng ngược theo tham chiếu chéo, xen kẽ xuôi/ngược — BỎ QUA: trần recall 0,067 < 0,15 nên mở rộng không thể đạt tiêu chí.
 
 **Cơ sở (JAIC, luật ITE):** mở rộng ngược đạt Full-Hit 0,925, mở rộng xuôi một mình không hơn baseline, 2 bước không hơn 1 bước. Trong code hiện tại `ref_neighbors` có (a) xuôi mọi quan hệ và (b) ngược **chỉ** `rel = 'details'`; `expand` lại ghép `[xuôi] + [ngược]` rồi cắt `[:max_extra]`, nên khi quá giới hạn thì Điều ngược bị cắt trước. Không làm 2 bước.
 
@@ -303,14 +303,14 @@ Hiệu `p3_on_v2 → p3_on_v3` = tác động riêng của luật 14. Mỗi lư�
 
 **Hành vi:** khi `EXPAND_REVERSE_CITES` bật, một Điều khác có dòng `legal_refs` quan hệ `cites` trỏ vào parent được thêm như `details` đang làm (vẫn lọc theo hiệu lực tại `as_of`). Khi `EXPAND_INTERLEAVE` bật, danh sách thêm là xuôi và ngược xen kẽ (xuôi đầu, ngược đầu, xuôi hai, …), bỏ trùng, rồi mới cắt theo `max_extra`. Cả hai tắt thì giống hệt hiện tại.
 
-- [ ] **Step 1: Test hỏng:**
+- [-] **Step 1: Test hỏng:**
   - `test_reverse_cites_adds_citing_article` (B cite A; parent là A → có B khi bật, không có khi tắt).
   - `test_reverse_cites_respects_effectivity` (B hết hiệu lực tại `as_of` → không thêm).
   - `test_interleave_keeps_reverse_under_cap` (3 xuôi + 2 ngược, `max_extra=4` → có ít nhất một ngược; tắt thì không).
   - `test_expand_flags_off_unchanged`.
-- [ ] **Step 2: Chạy hỏng; Step 3: cài đặt; Step 4: chạy xanh** (`bash scripts/test-db.sh` trước).
-- [ ] **Step 5: Nhánh đối chứng cùng số lượng (theo thiết kế của JAIC, chạy ở Task 30):** `p3_refs_ctrl` = cấu hình tham chiếu nhưng thay phần đoạn thêm bằng cùng số đoạn kế tiếp trong danh sách RRF (`EXPAND_MAX_EXTRA=0` kèm tăng số ứng viên cha thêm bằng số đó). Mở rộng chỉ được giữ khi vượt nhánh đối chứng; nếu bằng thì tác dụng là do nhiều đoạn hơn, không phải do cấu trúc. Lưu ý ngân sách ngữ cảnh 15 000 ký tự của `build_messages`: thêm nhiều đoạn có thể bị cắt, ghi số đoạn thực sự vào prompt.
-- [ ] **Step 6: Commit** `feat(retrieval): optional reverse cites expansion and interleaved cap`.
+- [-] **Step 2: Chạy hỏng; Step 3: cài đặt; Step 4: chạy xanh** (`bash scripts/test-db.sh` trước).
+- [-] **Step 5: Nhánh đối chứng cùng số lượng (theo thiết kế của JAIC, chạy ở Task 30):** `p3_refs_ctrl` = cấu hình tham chiếu nhưng thay phần đoạn thêm bằng cùng số đoạn kế tiếp trong danh sách RRF (`EXPAND_MAX_EXTRA=0` kèm tăng số ứng viên cha thêm bằng số đó). Mở rộng chỉ được giữ khi vượt nhánh đối chứng; nếu bằng thì tác dụng là do nhiều đoạn hơn, không phải do cấu trúc. Lưu ý ngân sách ngữ cảnh 15 000 ký tự của `build_messages`: thêm nhiều đoạn có thể bị cắt, ghi số đoạn thực sự vào prompt.
+- [-] **Step 6: Commit** `feat(retrieval): optional reverse cites expansion and interleaved cap`.
 
 ---
 
@@ -342,7 +342,7 @@ Có thể bỏ một lượt riêng khi hai lượt trước đã chứng tỏ m
 - [x] **Step 1 `[USER]`:** bật Kaggle và Docker; khởi động 3 câu trước mỗi lượt.
 - [x] **Step 2:** chạy các lượt riêng, `--compare` với `R` và với `p3_off_a`; lập bảng module × chỉ số đích × chỉ số bảo vệ (theo loại câu) kèm CI95 và nhiễu.
 - [x] **Step 3:** áp **quy tắc giữ module** (Global Constraints). Ghi quyết định từng module vào ABLATION.md.
-- [ ] **Step 4:** chạy `p3_combo`; nếu kém module tốt nhất một mình thì thu hẹp tổ hợp. (Không chạy: không module nào qua quy tắc giữ, xem ABLATION.md.)
+- [-] **Step 4:** chạy `p3_combo`; nếu kém module tốt nhất một mình thì thu hẹp tổ hợp. (Không chạy: không module nào qua quy tắc giữ, xem ABLATION.md.)
 - [x] **Step 5:** xóa công tắc và code của module bị bỏ (kèm test của chúng); đặt mặc định cho module giữ; quyết định lại `PLANNER_ENABLED` theo dữ liệu (ghi rõ nếu mặc định đổi). Biến `PLANNER_ENABLED=0` trên Vercel là việc của người dùng.
 - [x] **Step 6:** `cd backend && uv run pytest -q && uv run ruff check . && uv run pyright`; commit `chore(config): phase 3 defaults from dev ablation`.
 

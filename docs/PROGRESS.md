@@ -98,6 +98,6 @@ Production đã chạy: https://vn-labor-law-rag.vercel.app (`/api/health` trả
 ## Cập nhật 2026-12-09 (Phase 3 Modular RAG, kết thúc)
 
 - Ablation dev tách nguyên nhân và bốn module (`keeporig`, `pv2`, `gate`, `cite`) đều bị bỏ theo quy tắc giữ đặt trước; nhiễu của đường planner bật đã đo (chạy lặp). Bảy công tắc tinh chỉnh đã xóa; `PLANNER_ENABLED=False` mặc định.
-- Test v3 giữ kín (một lần mỗi cấu hình, n=68), planner bật so với tắt: 3 hàng §5.4 đạt, 3 không đạt (refusal 0,839 xuống 0,786, `unanswerable` 0,650 xuống 0,450; injection 0,917 xuống 0,750; TTFT p50 single +7,3 s), 1 không đo được (v3 không có multi_hop/compare). Recall +0,056 (CI95 [-0,056, +0,167]) trong nhiễu.
+- Test v3 giữ kín (một lần mỗi cấu hình, n=68), planner bật so với tắt: 3 hàng §5.4 đạt, 3 không đạt (refusal 0,839 xuống 0,786, `unanswerable` 0,650 xuống 0,450; injection 0,917 xuống 0,750; TTFT p50 single +7,3 s), 1 không đo được (v3 không có multi_hop/compare). Recall +0,056 (CI95 [-0,056, +0,167], chứa 0, cùng cỡ nhiễu đo được trên dev ~0,04).
 - Cấu hình giao (planner tắt): test v3 citation_recall 0,861, refusal 0,839; test v1+v2 (đã xem, không giữ kín, n=120) citation_recall 0,837, refusal 0,991.
-- Điểm yếu còn mở: câu thiếu căn cứ (`unanswerable` v3 0,650, n=20). Chi tiết `eval/results/ABLATION.md` ("Phase 3: test"), quyết định `docs/adr/0009-phase3-modular-rag-outcome.md`. Việc người dùng còn lại: push, mở PR, tắt Kaggle và Docker.
+- Điểm yếu còn mở: câu thiếu căn cứ (`unanswerable` v3 0,650, n=20). Chi tiết `eval/results/ABLATION.md` ("Phase 3: test"), quyết định `docs/adr/0009-phase3-modular-rag-outcome.md`. Việc người dùng còn lại: duyệt 15 dòng mẫu trong `eval/golden/v3_review.md` (chưa làm), push, mở PR, tắt Kaggle và Docker.

@@ -382,7 +382,7 @@ def test_search_step_carries_top_rerank(modular, env, reranks, expected):
 
     async def low_tau(
         conn,
-    ):  # tau mặc định 0.35 sẽ từ chối 0.31 và plan từ chối không có steps
+    ):  # tau production là 0 (migration 20261202000100); 0.35 chỉ là giá trị seed của test sẽ từ chối 0.31 và plan từ chối không có steps
         return 0.1
 
     env.setattr(chat_mod, "refusal_tau", low_tau)

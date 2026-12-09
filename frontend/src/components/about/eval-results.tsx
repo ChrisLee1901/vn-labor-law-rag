@@ -91,7 +91,7 @@ function Phase3Results() {
         rows={PHASE3_ROWS.map(([h, ...cells]) => ({ key: h, header: h, cells }))}
       />
       <p className="max-w-[var(--measure)] text-sm text-muted-foreground">
-        Kết quả Phase 3: không module nào giúp, planner giữ tắt mặc định (3 hàng đạt, 3 không đạt, 1 không đo được). Planner bật tăng recall +0.056 nhưng CI95 chứa 0 và nằm trong nhiễu, đổi lại từ chối kém hơn, hai câu injection lọt thêm và độ trễ
+        Kết quả Phase 3: không module nào giúp, planner giữ tắt mặc định (3 hàng đạt, 3 không đạt, 1 không đo được). Planner bật tăng recall +0.056 nhưng CI95 chứa 0, cùng cỡ nhiễu đo được trên dev (~0.04), đổi lại từ chối kém hơn, hai câu injection lọt thêm và độ trễ
         gấp khoảng 1.9 lần. Cấu hình giao trên test v3: độ phủ trích dẫn 0.861, từ chối đúng 0.839; trên test v1+v2 (đã xem, không giữ kín, n=120): 0.837 và 0.991. Mẫu nhỏ nên hầu hết khoảng tin cậy chứa 0; chi tiết ở
         eval/results/ABLATION.md và docs/adr/0009.
       </p>

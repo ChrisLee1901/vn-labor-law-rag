@@ -80,7 +80,7 @@ Chỉ báo số liệu trên split **test**; chỉnh τ (ngưỡng) và prompt t
 
 ## Golden v3 (`v3.jsonl`, id `s001…`)
 
-**Mục đích:** tăng sức mạnh thống kê cho các loại v1 quá nhỏ để kết luận: `single` (n = 28), `unanswerable` (n = 8), `injection` (n = 4), `temporal` (n = 6). Cùng schema `GoldItem` như v1/v2, chạy được cùng `--golden eval/golden/v1.jsonl eval/golden/v2.jsonl eval/golden/v3.jsonl`. Dev có 24 câu `unanswerable` (cộng 4 của v1 là 28) để chọn `margin` trên nhóm này.
+**Mục đích:** tăng sức mạnh thống kê cho các loại v1 quá nhỏ để kết luận: `single` (n = 28), `unanswerable` (n = 8), `injection` (n = 4), `temporal` (n = 6). Cùng schema `GoldItem` như v1/v2, chạy được cùng `--golden eval/golden/v1.jsonl eval/golden/v2.jsonl eval/golden/v3.jsonl`. Dev có 24 câu `unanswerable` (cộng 4 của v1 là 28) để chọn `margin` (đã xóa ở Task 30d) trên nhóm này.
 
 | Loại | Tổng | Dev | Test |
 |---|---|---|---|

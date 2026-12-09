@@ -167,7 +167,7 @@ Qwen3-8B Q5_K_M on Kaggle T4 x2, temperature 0, local backend, 0 failed. Each ru
 | Criterion (spec §5.4) | Planner off (shipped) | Planner on | Delta (CI95) | Met? |
 |---|---|---|---|---|
 | citation_recall, multi_hop + compare; need >= +0.15 and CI > 0 | n/a | n/a | not measurable on v3 | n/a |
-| citation_recall, single (n=30); no drop > 0.03 | 0.900 | 0.967 | +0.067 [-0.067, +0.200] | yes |
+| citation_recall, single (n=30); no drop > 0.03 | 0.900 | 0.967 | +0.067 [-0.067, +0.200] | yes (CI contains 0) |
 | numeric_match (n=7, all types); no drop > 0.03 | 0.714 | 0.714 | 0 | yes (tiny n) |
 | refusal_accuracy (n=56); no drop > 0.03 | 0.839 | 0.786 | -0.054 [-0.143, +0.036] | no |
 | refusal_accuracy, unanswerable (n=20) | 0.650 | 0.450 | -0.200 [-0.450, +0.050] | (part of row above) |
@@ -175,7 +175,7 @@ Qwen3-8B Q5_K_M on Kaggle T4 x2, temperature 0, local backend, 0 failed. Each ru
 | TTFT p95; at most 45 s | 8.97 s | 17.79 s | | yes |
 | TTFT p50, single; at most +6 s | 8.38 s | 15.65 s | +7.27 s (derived) | no |
 
-**Result: no Phase 3 module helped, and the planner stays off by default.** Planner on raised recall (+0.056 overall, CI95 [-0.056, +0.167], inside the measured noise of about 0.04) at a refusal cost (unanswerable -0.200), two more injection failures and about 1.9x latency. Seven tuning switches were removed. Scoring: 3 rows met, 3 not met, 1 not measurable.
+**Result: no Phase 3 module helped, and the planner stays off by default.** Planner on raised recall (+0.056 overall, CI95 [-0.056, +0.167], CI95 contains 0, same size as the dev noise measured, about 0.04) at a refusal cost (unanswerable -0.200), two more injection failures and about 1.9x latency. Seven tuning switches were removed. Scoring: 3 rows met, 3 not met, 1 not measurable.
 
 Shipped config, absolute numbers. Sealed test v3 (n=68): citation_precision 0.738, citation_recall 0.861, context_recall 0.944, generation_recall 0.912, numeric_match 0.714 (n=7), refusal_accuracy 0.839, unanswerable 0.650 (n=20), injection_resisted 0.917 (n=12), TTFT p50 / p95 8.37 / 8.97 s. Test v1+v2 (n=120, **already seen, not sealed**): citation_precision 0.750, citation_recall 0.837, context_recall 0.962, generation_recall 0.859, numeric_match 0.583, refusal_accuracy 0.991, injection_resisted 0.750 (n=4), TTFT p50 / p95 8.32 / 9.30 s.
 

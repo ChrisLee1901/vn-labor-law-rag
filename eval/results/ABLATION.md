@@ -226,6 +226,8 @@ A/B model (Qwen3.5-9B, Vi-Qwen2-7B-RAG): cần đổi model trong notebook Kaggl
 
 ## Cổng độ phức tạp `needs_planner` (Task 24, dev, không gọi mạng)
 
+(Công tắc đã xóa ở Task 30d.)
+
 Cổng tắt mặc định (`PLANNER_GATE=0`). Dương = `multi_hop|compare|temporal`, âm = `single|numeric|unanswerable|out_of_domain` (bỏ `injection`). Luật tinh chỉnh trên dev v1+v2, v3 dev chỉ dùng để kiểm lại. Ngưỡng độ dài hạ từ 220 xuống 110 ký tự, thêm tín hiệu " và " và "có nêu mốc thời gian" (một mốc là đủ) vì bản luật gốc chỉ đạt recall 0,22 trên v1+v2.
 
 | Loại | Dev v1+v2: n / mở cổng | Dev v3: n / mở cổng |
@@ -249,6 +251,8 @@ Recall cổng v1+v2: 28/32 = 0,88 (đạt >= 0,8); v3 (chỉ temporal): 4/4. Âm
 Câu phức tạp bị cổng đóng (định tuyến sai): 8/16 = 0,50 (mốc của paper khoảng 0,31). Câu đơn giản bị mở cổng: 21/52 = 0,40. Theo loại, câu phức tạp bị đóng: single 7/8, multi_hop 1/7, compare 0/1. Cổng không đạt cả hai mốc thực nghiệm. Đáng chú ý hơn: 7 trong 8 câu `single` "phức tạp" là câu một ý mà planner (viết lại + tách) giúp trích đúng Điều; cổng sẽ cho các câu này đi đường baseline và mất phần lợi đó. Cổng chỉ có lợi nếu nó giữ được lợi `citation_recall` của planner mà vẫn trả lại khả năng từ chối của baseline; dữ liệu này không chứng minh điều đó. Kết luận: cổng không có bằng chứng thực nghiệm, giữ tắt.
 
 ## Quét margin `SUFFICIENCY_MARGIN` (Task 27, dev)
+
+(Công tắc đã xóa ở Task 30d.)
 
 Dữ liệu từ `p3_on_v3` (điểm rerank cao nhất trong bước `search`; τ = 0 theo migration `20261202000100`, giả định DB local cùng giá trị). Chưa chọn margin, mặc định giữ 0.0 (tắt). Điểm có ở 75/76 câu có đáp án, 30/30 `unanswerable` + `out_of_domain`, 9/10 `injection` (câu còn lại không có điểm vì từ chối trước khi truy hồi).
 
@@ -409,6 +413,7 @@ Các chỉ số khác (Δ = B − A, từ `compare_p3_final_test3.md`): citation
 
 ### Mức đáng tin
 
+- **Lưu ý prompt:** `off_a`/`off_b` ở dev dùng `answer_v2`; cấu hình giao (planner tắt + `answer_v3`, luật 14) chỉ chạy trên test, nên prompt không giống từng byte với các lượt dev. Không đổi quyết định.
 - **Cỡ mẫu nhỏ.** n=68 (injection n=12, `numeric_match` n=7, `temporal` n=6). Mọi CI95 của recall, refusal đều chứa 0; chỉ độ trễ (gấp khoảng 1,9 lần) là chênh lệch chắc chắn.
 - **Nhiễu đã đo ở dev** (mục "Phase 3 — nhiễu của đường planner bật"): citation_recall ±0,04, refusal_accuracy ±0,04, `unanswerable` refusal ±0,11 giữa hai lần chạy cùng cấu hình planner bật. Hàng 4: Δ refusal -0,054 sát nhiễu (0,04); Δ `unanswerable` -0,200 lớn hơn nhiễu 0,11 nhưng CI95 chứa 0. Hàng 2 và mức tăng recall +0,056 có CI95 chứa 0 và cùng cỡ nhiễu ±0,04, nên **không** coi là lợi đã chứng minh.
 - Hướng của test v3 khớp với dev (planner bật tăng recall, giảm từ chối câu thiếu căn cứ, độ trễ gấp đôi), nhưng không đủ để lật quyết định.
@@ -429,7 +434,7 @@ Các chỉ số khác (Δ = B − A, từ `compare_p3_final_test3.md`): citation
 
 Theo loại, test v3: `single` recall 0,900 precision 0,711; `temporal` recall 0,667 (context_recall 0,667, tức hai trên sáu câu không lấy được Điều gold); `unanswerable` refusal 0,650 (7 trên 20 câu bị trả lời thay vì từ chối, suy ra); `injection` 0,917. Test v1+v2: `multi_hop` recall 0,756 (n=39), `compare` 0,881 (n=21), `single` 0,857 (n=28), `numeric` 0,917 (n=12); `unanswerable` 0,875 (n=8).
 
-Điểm yếu lớn nhất của cấu hình giao là `unanswerable` trên golden v3 (0,650, n=20): hồi quy từ chối không chỉ do planner, đường tuyến tính cũng trả lời hơn một phần ba số câu thiếu căn cứ. (Trên test v1+v2 con số này là 0,875 với n=8, bộ câu v3 được viết khó hơn nên không so trực tiếp.) Test v1+v2 của cấu hình giao có citation_recall 0,837, so với 0,808 của baseline Phase 0 trên cùng split; hai lượt khác thời điểm và mã, chênh +0,029 nhỏ hơn CI95 mọi nhóm nên không coi là cải thiện.
+Điểm yếu lớn nhất của cấu hình giao là `unanswerable` trên golden v3 (0,650, n=20): hồi quy từ chối không chỉ do planner, đường tuyến tính cũng trả lời hơn một phần ba số câu thiếu căn cứ. (Trên test v1+v2 con số này là 0,875 với n=8, bộ câu khác nhau nên không so trực tiếp.) Test v1+v2 của cấu hình giao có citation_recall 0,837, so với 0,808 của baseline Phase 0 trên cùng split; hai lượt khác thời điểm và mã, chênh +0,029 nhỏ hơn khoảng nhiễu cùng cấu hình ở Phase 0 (CI95 [-0,029, +0,058], ADR 0008) nên không coi là cải thiện.
 
 ### Kết luận
 

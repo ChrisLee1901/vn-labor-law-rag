@@ -162,7 +162,7 @@ Qwen3-8B Q5_K_M trên Kaggle T4 x2, nhiệt độ 0, backend local, 0 câu lỗi
 | Tiêu chí (spec §5.4) | Planner tắt (giao) | Planner bật | Chênh lệch (CI95) | Đạt? |
 |---|---|---|---|---|
 | citation_recall, multi_hop + compare; cần >= +0,15 và CI > 0 | không có | không có | không đo được trên v3 | không đo được |
-| citation_recall, single (n=30); không giảm quá 0,03 | 0,900 | 0,967 | +0,067 [-0,067, +0,200] | có |
+| citation_recall, single (n=30); không giảm quá 0,03 | 0,900 | 0,967 | +0,067 [-0,067, +0,200] | có (CI chứa 0) |
 | numeric_match (n=7, mọi loại); không giảm quá 0,03 | 0,714 | 0,714 | 0 | có (n rất nhỏ) |
 | refusal_accuracy (n=56); không giảm quá 0,03 | 0,839 | 0,786 | -0,054 [-0,143, +0,036] | không |
 | refusal_accuracy, unanswerable (n=20) | 0,650 | 0,450 | -0,200 [-0,450, +0,050] | (thuộc hàng trên) |
@@ -170,7 +170,7 @@ Qwen3-8B Q5_K_M trên Kaggle T4 x2, nhiệt độ 0, backend local, 0 câu lỗi
 | TTFT p95; tối đa 45 s | 8,97 s | 17,79 s | | có |
 | TTFT p50, single; tăng tối đa 6 s | 8,38 s | 15,65 s | +7,27 s (tính toán) | không |
 
-**Kết quả: không module Phase 3 nào giúp, planner giữ tắt mặc định.** Planner bật tăng recall (+0,056 chung, CI95 [-0,056, +0,167], nằm trong nhiễu đo được khoảng 0,04) nhưng mất từ chối (unanswerable -0,200), lọt thêm hai câu injection và chậm khoảng 1,9 lần. Bảy công tắc tinh chỉnh đã bị xóa. Chấm điểm: 3 hàng đạt, 3 không đạt, 1 không đo được.
+**Kết quả: không module Phase 3 nào giúp, planner giữ tắt mặc định.** Planner bật tăng recall (+0,056 chung, CI95 [-0,056, +0,167], CI95 chứa 0, cùng cỡ nhiễu đo được trên dev ~0,04) nhưng mất từ chối (unanswerable -0,200), lọt thêm hai câu injection và chậm khoảng 1,9 lần. Bảy công tắc tinh chỉnh đã bị xóa. Chấm điểm: 3 hàng đạt, 3 không đạt, 1 không đo được.
 
 Số tuyệt đối của cấu hình giao. Test v3 giữ kín (n=68): citation_precision 0,738, citation_recall 0,861, context_recall 0,944, generation_recall 0,912, numeric_match 0,714 (n=7), refusal_accuracy 0,839, unanswerable 0,650 (n=20), injection_resisted 0,917 (n=12), TTFT p50 / p95 8,37 / 8,97 s. Test v1+v2 (n=120, **đã xem, không giữ kín**): citation_precision 0,750, citation_recall 0,837, context_recall 0,962, generation_recall 0,859, numeric_match 0,583, refusal_accuracy 0,991, injection_resisted 0,750 (n=4), TTFT p50 / p95 8,32 / 9,30 s.
 
