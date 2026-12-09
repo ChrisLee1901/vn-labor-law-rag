@@ -33,23 +33,20 @@ from app.llm.guard import INJECTION_TEXT, strip_injection
 from app.llm.citations import (
     REFUSAL_TEXT,
     check_citations,
-    in_borderline_zone,
-    infer_citations,
     should_refuse,
 )
 from app.llm.gateway import Gateway
 from app.llm.grader import grade
-from app.llm.planner import QueryPlan, make_plan, needs_planner
-from app.llm.prompt import build_messages, condense_messages, prompt_version
+from app.llm.planner import QueryPlan, make_plan
+from app.llm.prompt import build_messages, condense_messages, PROMPT_VERSION
 from app.retrieval.correct import correct
 from app.retrieval.expand import SourceDoc, expand
 from app.retrieval.multi import (
-    MAX_RETRIEVE_CALLS,
     merge_slots,
     retrieve_many,
     rrf_merge,
 )
-from app.retrieval.search import MAX_QUERY_CHARS, Candidate, retrieve
+from app.retrieval.search import MAX_QUERY_CHARS, retrieve
 from app.tracing import Trace, run_bounded
 
 log = logging.getLogger(__name__)
@@ -179,25 +176,6 @@ async def _canned(conn: AsyncConnection, question: str, llm: str) -> Plan | None
 MAX_AS_OFS = 3
 
 
-async def _insufficient(
-    gw: Gateway,
-    q: str,
-    cands: list[Candidate],
-    docs: list[SourceDoc],
-    tau: float,
-    steps: list[dict],
-) -> bool:
-    """Vùng biên rerank: grader nói ý duy nhất thiếu căn cứ thì từ chối. Lỗi/timeout (None) vẫn trả lời."""
-    margin = get_settings().SUFFICIENCY_MARGIN
-    if margin <= 0 or not docs or not in_borderline_zone(cands, tau, margin):
-        return False
-    g = await grade(gw, [q], docs)
-    if g is None or g.missing != [0]:
-        return False
-    steps.append({"step": "check", "detail": "Nguồn chưa đủ để trả lời"})
-    return True
-
-
 async def _modular_candidates(
     plan: QueryPlan,
     question: str,
@@ -214,12 +192,7 @@ async def _modular_candidates(
     """Truy hồi nhiều truy vấn x mốc -> expand -> (n >= 2) grader + một vòng correct. Ghi `steps` / `meta`; [] nghĩa là từ chối."""
     subs, n = plan.sub_questions, len(plan.sub_questions)
     if n >= 2:
-        keep = (
-            get_settings().PLANNER_KEEP_ORIGINAL
-        )  # câu gốc làm thêm một truy vấn (đầu tiên)
-        queries = list(dict.fromkeys([plan.standalone, *subs] if keep else subs))
-        if len(queries) > len(subs) and len(queries) * len(as_ofs) > MAX_RETRIEVE_CALLS:
-            queries = subs  # quá ngân sách: câu gốc nhường, không cắt mất câu con
+        queries = subs
     else:
         queries = list(dict.fromkeys([plan.standalone, plan.legal_query]))
     lists = await retrieve_many(
@@ -256,9 +229,6 @@ async def _modular_candidates(
         docs = await expand(
             [c.parent_id for c in cands], conn, iv, as_of, max_extra=max_extra
         )
-    # shortcut: chỉ n < 2 (grader một truy vấn; n >= 2 đã có grader nhiều ý và nguy cơ từ chối nhầm), sweep hoặc task sau quyết định có mở rộng không.
-    if n < 2 and await _insufficient(gw, subs[0], cands, docs, tau, steps):
-        return []
     if (
         n < 2
         or get_settings().CORRECT_MAX_ROUNDS < 1
@@ -321,7 +291,7 @@ async def build_plan(
         meta = {
             "index_version": iv,
             "as_of": (as_of_req or today).isoformat(),
-            "prompt_version": prompt_version(),
+            "prompt_version": PROMPT_VERSION,
             "mode": "refused",
         }
         return Plan("refused", llm, text=INJECTION_TEXT, meta=meta)
@@ -335,19 +305,11 @@ async def build_plan(
     steps: list[dict] = []
     qplan = None
     cfg = get_settings()
-    if (
-        online
-        and cfg.PLANNER_ENABLED
-        and (not cfg.PLANNER_GATE or needs_planner(question, history))
-    ):
+    if online and cfg.PLANNER_ENABLED:
         with trace.span("plan"):
             qplan = await make_plan(gw, history, question)
     has_user_turn = any(m["role"] == "user" for m in history)
-    if qplan and cfg.PLANNER_N1_FALLBACK and len(qplan.sub_questions) < 2:
-        # một ý: coi như không có planner; standalone thay cho condense từ lượt 2
-        search_q = qplan.standalone if has_user_turn else question
-        qplan = None
-    elif qplan:
+    if qplan:
         search_q = qplan.standalone
         steps.append(
             {"step": "plan", "detail": f"Tách thành {len(qplan.sub_questions)} ý"}
@@ -375,7 +337,7 @@ async def build_plan(
     meta = {
         "index_version": iv,
         "as_of": as_of.isoformat(),
-        "prompt_version": prompt_version(),
+        "prompt_version": PROMPT_VERSION,
     }
     if qplan:
         meta.update(  # Langfuse nhận metadata nguyên văn: che PII ở đây
@@ -438,15 +400,12 @@ async def build_plan(
                     as_of,
                     max_extra=get_settings().EXPAND_MAX_EXTRA if online else 0,
                 )
-            if online and await _insufficient(gw, search_q, cands, docs, tau, steps):
-                docs = []
     if not docs:
         return Plan(
             "refused",
             llm,
             text=REFUSAL_TEXT,
             meta={**meta, "mode": "refused"},
-            steps=[s for s in steps if s["step"] == "check"],
         )
     sources = _source_parts(docs)
     if not online:
@@ -558,13 +517,6 @@ async def event_stream(
             else:
                 answer.append(plan.text or "")
                 yield stream.sse(stream.text_delta(TEXT_ID, plan.text or ""))
-            if plan.mode == "rag" and get_settings().CITE_INFER:
-                inferred = infer_citations("".join(answer), plan.docs)
-                if inferred:
-                    tag = f"\n\nCăn cứ: [{', '.join(inferred)}]"
-                    answer.append(tag)
-                    meta["cite_inferred"] = True
-                    yield stream.sse(stream.text_delta(TEXT_ID, tag))
             yield stream.sse(stream.text_end(TEXT_ID))
             if plan.mode == "rag":
                 rep = check_citations("".join(answer), plan.docs)

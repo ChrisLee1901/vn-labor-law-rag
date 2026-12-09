@@ -155,7 +155,7 @@ Chi tiết: [`docs/architecture.md`](docs/architecture.md). Lý do từng lựa 
 
 ## Kết quả đánh giá
 
-Qwen3-8B Q5_K_M tự host trên Kaggle T4 x2, nhiệt độ 0, split **test** (n=120, chạy một lần ngày 2026-12-04, 0 câu lỗi), backend local. Baseline = `PLANNER_ENABLED=0`; modular = mặc định trong mã (bật planner, `CORRECT_MAX_ROUNDS=0`, `answer_v3`). Bảng đầy đủ, lịch sử chạy và phân tích lỗi: [`eval/results/ABLATION.md`](eval/results/ABLATION.md).
+Qwen3-8B Q5_K_M tự host trên Kaggle T4 x2, nhiệt độ 0, split **test** (n=120, chạy một lần ngày 2026-12-04, 0 câu lỗi), backend local. Baseline = `PLANNER_ENABLED=0`; modular = bật planner (`PLANNER_ENABLED=1`, `CORRECT_MAX_ROUNDS=0`, `answer_v3`). Bảng đầy đủ, lịch sử chạy và phân tích lỗi: [`eval/results/ABLATION.md`](eval/results/ABLATION.md).
 
 | Chỉ số (tiêu chí nhận, spec §5.4) | Baseline | Modular | Chênh lệch (CI95) | Đạt? |
 |---|---|---|---|---|
@@ -170,7 +170,7 @@ Qwen3-8B Q5_K_M tự host trên Kaggle T4 x2, nhiệt độ 0, split **test** (n
 
 **Tiêu chí nhận chưa đạt (2 trên 7 hàng).** Mức tăng ở câu nhiều bước nhỏ và khoảng tin cậy chạm 0, trong khi recall câu một nguồn, từ chối và chống injection đều giảm, độ trễ tăng. Chỉ planner và `answer_v3` được bật nên một lần chạy không quy được hồi quy cho từng module. Vì vậy production chạy với planner tắt. Vòng sửa lỗi (`CORRECT_MAX_ROUNDS=1`) làm xấu đi trên dev (citation_recall gộp multi_hop + compare -0,083, CI95 [-0,150, -0,017]) nên mặc định là 0. citation_recall chung không đổi (0,808 sang 0,808, CI95 [-0,067, +0,067]).
 
-Giá trị ghi (tính toán) là hiệu suy ra từ số trong ABLATION.md, không có nguyên văn ở đó. Có đổi mặc định `PLANNER_ENABLED` trong mã thành False hay không là quyết định còn mở, thuộc về chủ repo.
+Giá trị ghi (tính toán) là hiệu suy ra từ số trong ABLATION.md, không có nguyên văn ở đó. Mặc định `PLANNER_ENABLED` trong mã nay là False (Task 30d).
 
 Lịch sử chạy: lần đầu bị hệ thống dừng vì thiếu RAM sau 10 trên 120 câu và bị bỏ; lần hai gặp sự cố gateway Kaggle ở q086 đến q093, 4 dòng lỗi được xóa rồi chạy tiếp bằng `--resume`, nên 52 trên 120 câu trả lời đến từ phiên trước sự cố và 68 từ phiên sau. Backend và model giữ nguyên.
 

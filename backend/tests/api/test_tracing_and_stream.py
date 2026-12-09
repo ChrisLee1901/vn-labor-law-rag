@@ -6,7 +6,7 @@ from app import tracing
 from app.api.chat import Plan, close_trace, event_stream
 from app.config import Settings
 from app.llm.gateway import LLMOffline
-from app.llm.prompt import prompt_version
+from app.llm.prompt import PROMPT_VERSION
 from app.pii import redact_pii
 from app.retrieval.expand import SourceDoc
 from app.tracing import Trace
@@ -104,7 +104,7 @@ def test_trace_records_spans_redacted_input_and_metadata():
         {
             "index_version": 1,
             "mode": "rag",
-            "prompt_version": prompt_version(),
+            "prompt_version": PROMPT_VERSION,
             "as_of": "2026-01-01",
         },
     )
@@ -122,7 +122,7 @@ def test_trace_records_spans_redacted_input_and_metadata():
     assert upd["metadata"] == {
         "index_version": "1",
         "mode": "rag",
-        "prompt_version": prompt_version(),
+        "prompt_version": PROMPT_VERSION,
         "as_of": "2026-01-01",
     }
     assert "0912345678" not in upd["output"]
@@ -321,30 +321,3 @@ async def test_event_stream_fixed_text_modes_do_not_call_llm():
         "[DONE]",
     ]
     assert not gw.closed
-
-
-async def _infer_stream(monkeypatch, flag):
-    from app.config import get_settings
-
-    monkeypatch.setenv("CITE_INFER", flag)
-    get_settings.cache_clear()
-    try:
-        gw = FakeGw(["Theo Điều 3 ", "thì đúng."])
-        return await collect(
-            event_stream(rag_plan(), gw, Trace("q", NO_LANGFUSE, client=FakeClient()))
-        )
-    finally:
-        get_settings.cache_clear()
-
-
-async def test_stream_appends_inferred_tag_before_text_end(monkeypatch):
-    parts = await _infer_stream(monkeypatch, "1")
-    ts = types(parts)
-    i = ts.index("text-end")
-    assert ts[i - 1] == "text-delta"
-    assert parts[i - 1]["delta"] == "\n\nCăn cứ: [S1]"
-
-
-async def test_stream_no_append_when_flag_off(monkeypatch):
-    parts = await _infer_stream(monkeypatch, "0")
-    assert "Căn cứ" not in str(parts)

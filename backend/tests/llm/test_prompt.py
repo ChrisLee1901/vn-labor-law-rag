@@ -3,14 +3,12 @@ from datetime import date
 from app.llm.citations import (
     REFUSAL_TEXT,
     check_citations,
-    in_borderline_zone,
-    infer_citations,
     should_refuse,
 )
 from app.llm.prompt import (
+    PROMPT_VERSION,
     build_messages,
     condense_messages,
-    prompt_version,
     system_prompt,
 )
 from app.retrieval.expand import SourceDoc
@@ -86,7 +84,7 @@ def test_appendix_header():
 
 def test_structure_and_as_of():
     msgs = build_messages("Câu hỏi?", SRC, [], AS_OF)
-    assert msgs[0]["role"] == "system" and prompt_version() not in msgs[0]["content"]
+    assert msgs[0]["role"] == "system" and PROMPT_VERSION not in msgs[0]["content"]
     assert REFUSAL_TEXT in msgs[0]["content"]
     assert "01/06/2026" not in msgs[0]["content"]
     u = msgs[-1]["content"]
@@ -119,7 +117,7 @@ def test_sub_questions_count_in_budget():
 
 
 def test_prompt_version_v3():
-    assert prompt_version() == "answer_v3"
+    assert PROMPT_VERSION == "answer_v3"
     assert "Các ý cần trả lời" in build_messages("q", [doc(1)], [], AS_OF)[0]["content"]
 
 
@@ -228,55 +226,3 @@ def test_should_refuse_warns_without_rerank(caplog):
     with caplog.at_level("WARNING"):
         assert should_refuse([Candidate("a", "a", 0.1, None)], 0.35) is False
     assert "rerank" in caplog.text
-
-
-def test_prompt_version_follows_setting(monkeypatch):
-    from app.config import get_settings
-
-    for name, has in (("answer_v2", False), ("answer_v3", True)):
-        monkeypatch.setenv("ANSWER_PROMPT", name)
-        get_settings.cache_clear()
-        sys_msg = build_messages("q", [doc(1)], [], AS_OF, sub_questions=["a", "b"])[0]
-        assert prompt_version() == name
-        assert ("Các ý cần trả lời" in sys_msg["content"]) is has
-    get_settings.cache_clear()
-
-
-def test_prompt_version_unknown_raises(monkeypatch):
-    import pytest
-    from app.config import get_settings
-
-    monkeypatch.setenv("ANSWER_PROMPT", "answer_v99")
-    get_settings.cache_clear()
-    with pytest.raises(ValueError):
-        build_messages("q", [doc(1)], [], AS_OF)
-    monkeypatch.undo()
-    get_settings.cache_clear()
-
-
-def test_infer_unique_article():
-    src = [doc(1, 3), doc(2, 31), doc(3, 7)]
-    assert infer_citations("Theo Điều 31 thì được nghỉ.", src) == ["S2"]
-
-
-def test_infer_skips_ambiguous():
-    src = [doc(1, 31), doc(2, 31, code="BLLD")]
-    assert infer_citations("Theo Điều 31 thì được nghỉ.", src) == []
-
-
-def test_infer_noop_when_already_cited():
-    assert infer_citations("Theo Điều 3 [S1].", SRC) == []
-
-
-def test_infer_noop_on_refusal():
-    assert infer_citations(f"{REFUSAL_TEXT} Điều 3.", SRC) == []
-
-
-def test_borderline_zone_bounds():
-    def at(x):
-        return [Candidate("a", "a", 0.1, x)]
-
-    assert in_borderline_zone(at(0.5), 0.5, 0.25) is True
-    assert in_borderline_zone(at(0.75), 0.5, 0.25) is False
-    assert in_borderline_zone(at(None), 0.5, 0.25) is False
-    assert in_borderline_zone(at(0.5), 0.5, 0.0) is False

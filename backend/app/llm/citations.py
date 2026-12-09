@@ -54,21 +54,6 @@ def check_citations(answer: str, sources: list[SourceDoc]) -> CitationReport:
     )
 
 
-def infer_citations(answer: str, sources: list[SourceDoc]) -> list[str]:
-    """Điều được nêu tên trong văn xuôi mà đúng một nguồn (không phải phụ lục) mang số đó thì lấy sid của nguồn."""
-    answer = unicodedata.normalize("NFC", answer)
-    if check_citations(answer, sources).valid or REFUSAL_TEXT in answer:
-        return []
-    out: list[str] = []
-    for n in _ARTICLE.findall(answer):
-        hit = [
-            s.sid for s in sources if s.article == int(n) and not is_appendix_id(s.id)
-        ]
-        if len(hit) == 1 and hit[0] not in out:
-            out.append(hit[0])
-    return out
-
-
 def strip_citations(text: str) -> str:
     """Bỏ token `[S#]` (mã nguồn chỉ có nghĩa trong một lượt)."""
     return _CITE_TOKENS.sub("", text)
@@ -83,9 +68,3 @@ def should_refuse(candidates: list[Candidate], tau: float) -> bool:
             len(candidates),
         )
     return bool(scores) and max(scores) < tau
-
-
-def in_borderline_zone(candidates: list[Candidate], tau: float, margin: float) -> bool:
-    """Có điểm rerank và tau <= max < tau + margin (qua ngưỡng từ chối nhưng sát biên)."""
-    scores = [c.rerank for c in candidates if c.rerank is not None]
-    return bool(scores) and tau <= max(scores) < tau + margin

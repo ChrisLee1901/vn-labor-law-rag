@@ -99,7 +99,7 @@ sequenceDiagram
 ```
 
 Công tắc và mặc định:
-- Planner: `PLANNER_ENABLED`, mặc định trong mã là `True`. **Production đặt `0`** (planner tắt): pipeline quay về condense + một truy vấn như trước, vì bài test cuối không đạt tiêu chí nhận (recall câu một nguồn, từ chối và injection giảm, TTFT tăng). Pipeline modular là thử nghiệm tự chọn bật.
+- Planner: `PLANNER_ENABLED`, mặc định trong mã là `False` (Task 30d). **Production cũng đặt `0`** (planner tắt): pipeline quay về condense + một truy vấn như trước, vì bài test cuối không đạt tiêu chí nhận (recall câu một nguồn, từ chối và injection giảm, TTFT tăng). Pipeline modular là thử nghiệm tự chọn bật.
 - Grader và correct: `CORRECT_MAX_ROUNDS`, mặc định `0` (tắt) sau ablation dev. Nhánh `grade -> correct` trong sơ đồ chỉ chạy khi đặt giá trị >= 1.
 - Timeout và đường lùi: planner timeout 10 s, lỗi hoặc JSON sai thì dùng câu gốc (hoặc condense từ lượt 2). Ngân sách 45 s tính từ đầu `build_plan`; quá thì bỏ grader/correct để còn thời gian stream. Gọi gateway luôn có timeout connect 3 s, read 60 s.
 - Điểm rerank cao nhất dưới ngưỡng thì từ chối, không gọi LLM sinh (như trước).

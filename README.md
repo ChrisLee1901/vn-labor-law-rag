@@ -160,7 +160,7 @@ Details: [`docs/architecture.md`](docs/architecture.md). Design decisions: [`doc
 
 ## Evaluation
 
-Qwen3-8B Q5_K_M self-hosted on Kaggle T4 x2, temperature 0, **test** split (n=120, run once on 2026-12-04, 0 failed), local backend. Baseline = `PLANNER_ENABLED=0`; modular = the code defaults (planner on, `CORRECT_MAX_ROUNDS=0`, `answer_v3`). Full tables, run history and error analysis: [`eval/results/ABLATION.md`](eval/results/ABLATION.md).
+Qwen3-8B Q5_K_M self-hosted on Kaggle T4 x2, temperature 0, **test** split (n=120, run once on 2026-12-04, 0 failed), local backend. Baseline = `PLANNER_ENABLED=0`; modular = planner on (`PLANNER_ENABLED=1`, `CORRECT_MAX_ROUNDS=0`, `answer_v3`). Full tables, run history and error analysis: [`eval/results/ABLATION.md`](eval/results/ABLATION.md).
 
 | Metric (acceptance criterion, spec §5.4) | Baseline | Modular | Delta (CI95) | Met? |
 |---|---|---|---|---|
@@ -175,7 +175,7 @@ Qwen3-8B Q5_K_M self-hosted on Kaggle T4 x2, temperature 0, **test** split (n=12
 
 **Acceptance criteria were not met (2 of 7 rows).** The multi-step gain is small and its interval touches 0, while single-source recall, refusal and injection resistance got worse and latency grew. Only the planner and `answer_v3` were on, so one run cannot attribute the regressions to a single module. Because of this, production runs with the planner off. A corrective round (`CORRECT_MAX_ROUNDS=1`) hurt on dev (pooled multi_hop + compare citation_recall -0.083, CI95 [-0.150, -0.017]), so the default is 0. Overall citation_recall is unchanged (0.808 to 0.808, CI95 [-0.067, +0.067]).
 
-Values marked (derived) are computed from the ABLATION.md figures (differences), not listed there literally. Whether to flip the code default of `PLANNER_ENABLED` to False is an open decision left to the maintainer.
+Values marked (derived) are computed from the ABLATION.md figures (differences), not listed there literally. The code default of `PLANNER_ENABLED` is now False (Task 30d).
 
 Run history: a first attempt was killed by the OS for lack of memory after 10 of 120 questions and discarded; the second hit a Kaggle gateway outage at q086 to q093, those 4 failed rows were removed and the run was resumed (`--resume`), so 52 of 120 answers come from the session before the outage and 68 from after. Backend and model were unchanged.
 
