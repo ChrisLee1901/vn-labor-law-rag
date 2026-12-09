@@ -1,6 +1,6 @@
 # ADR 0008: Modular RAG với vòng sửa lỗi có giới hạn
 
-- Trạng thái: đã cài đặt và đánh giá; tiêu chí nhận **không đạt** (2/7 hàng); planner **tắt ở production** (theo chủ repo, biến `PLANNER_ENABLED=0` đã được đặt ở Vercel production; không kiểm chứng được từ repo). Mặc định trong mã: `PLANNER_ENABLED=True`, `CORRECT_MAX_ROUNDS=0`. Có đổi mặc định trong mã hay không là quyết định sau bài test, chưa chốt.
+- Trạng thái: đã cài đặt và đánh giá; tiêu chí nhận **không đạt** (2/7 hàng); planner **tắt ở production** (theo chủ repo, biến `PLANNER_ENABLED=0` đã được đặt ở Vercel production; không kiểm chứng được từ repo). Mặc định trong mã: `PLANNER_ENABLED=False` (chốt ở Task 30d vì planner bật làm refusal_accuracy giảm vượt nhiễu và độ trễ gấp khoảng 2 lần, xem eval/results/ABLATION.md), `CORRECT_MAX_ROUNDS=0`.
 
 ## Bối cảnh
 Pipeline cũ là Advanced RAG tuyến tính: condense, một truy vấn hybrid, rerank, mở rộng 1-hop, sinh. Phase 0 (`eval/results/ABLATION.md`, mục "Phase 0") đo lại baseline ở nhiệt độ 0 trên test n=120 (0 lỗi): citation_precision 0,731, citation_recall 0,808, context_recall 0,962, generation_recall 0,830. Nhóm yếu nhất là `multi_hop` (n=39): citation_recall 0,705, context_recall 0,897, generation_recall 0,763. Kết luận Phase 0: lỗi multi_hop chủ yếu nằm ở bước sinh (mất thêm khoảng 0,13 khi model chọn Điều để trích) chứ không phải truy hồi (bỏ sót khoảng 0,10). Hai lần chạy cùng cấu hình ở nhiệt độ 0 lệch citation_recall +0,010 (CI95 [-0,029, +0,058]), nên chênh lệch nhỏ hơn mức đó là nhiễu.
