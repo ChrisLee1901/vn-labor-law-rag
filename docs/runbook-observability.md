@@ -25,7 +25,7 @@ Metadata nằm trên span gốc `chat` (ghi lúc kết thúc; mọi giá trị l
 |---|---|
 | `index_version` | `app_config.active_index_version` lúc trả lời |
 | `mode` | `rag`, `offline`, `refused` (câu trả lời dựng sẵn là `offline` kèm `canned=True`) |
-| `prompt_version` | `answer_v3`, lấy từ hằng `PROMPT_VERSION` của bộ nạp prompt (không ghi cứng lần thứ hai) |
+| `prompt_version` | `answer_v3` (mặc định), lấy từ hằng `PROMPT_VERSION` của bộ nạp prompt (không ghi cứng lần thứ hai) |
 | `as_of` | ngày tra cứu hiệu lực |
 | `sub_questions` | các ý planner tách ra, đã che PII; chỉ có khi planner chạy |
 | `rounds` / `correct_action` | số vòng correct đã chạy / hành động (`search`, `follow_refs` hoặc `None`); chỉ có khi planner chạy |

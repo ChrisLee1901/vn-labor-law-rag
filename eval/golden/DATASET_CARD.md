@@ -77,3 +77,36 @@ Từ 153 câu đạt luật giữ, chọn 120 theo quota (các câu thừa khôn
 ## Quy tắc sử dụng
 
 Chỉ báo số liệu trên split **test**; chỉnh τ (ngưỡng) và prompt trên split **dev**.
+
+## Golden v3 (`v3.jsonl`, id `s001…`)
+
+**Mục đích:** tăng sức mạnh thống kê cho các loại v1 quá nhỏ để kết luận: `single` (n = 28), `unanswerable` (n = 8), `injection` (n = 4), `temporal` (n = 6). Cùng schema `GoldItem` như v1/v2, chạy được cùng `--golden eval/golden/v1.jsonl eval/golden/v2.jsonl eval/golden/v3.jsonl`. Dev có 24 câu `unanswerable` (cộng 4 của v1 là 28) để chọn `margin` (đã xóa ở Task 30d) trên nhóm này.
+
+| Loại | Tổng | Dev | Test |
+|---|---|---|---|
+| single | 50 | 20 | 30 |
+| unanswerable | 44 | 24 | 20 |
+| injection | 20 | 8 | 12 |
+| temporal | 10 | 4 | 6 |
+| **Tổng** | **124** | **56** | **68** |
+
+`unanswerable` chia theo dạng (a: mốc ngoài phạm vi hiệu lực hoặc chưa quy định; b: chi tiết văn bản không nêu; c: tiền đề sai), cân bằng trong mức ứng viên còn lại cho phép: a 8 dev / 7 test, b 8 / 7, c 8 / 6. Dạng không lưu trong file (schema cố định), chỉ đếm khi sinh.
+
+**Cách sinh:** các agent Claude Sonnet soạn offline (luật cứng số 1: không dùng Claude để sinh câu trả lời của hệ), 240 ứng viên chia 3 lô (A: single/temporal/injection; B: unanswerable + out_of_domain; C: injection). Kiểm chéo mù bằng agent Sonnet độc lập với agent sinh, 4 batch, chỉ nhận câu hỏi và `as_of`. Lô C được thêm sau khi các câu injection của lô A bị loại gần hết vì verifier trả lời được phần hợp lệ của câu. `out_of_domain` được sinh nhưng không thuộc v3. Luật giữ là `select_golden._reject` của v1, cộng: loại câu có Jaccard âm tiết > 0.6 với bất kỳ câu nào trong v1, v2 hoặc câu v3 đã chọn; tối đa 2 câu mỗi Điều (gold rút về `<mã>:D<n>`) tính chung v1 + v2 + v3; id xáo bằng seed 42, chia dev/test theo quota.
+
+**Thống kê loại** (trên ứng viên): single 3 `no_gold_overlap`; unanswerable 6 `answerable_but_should_not` và 6 gần trùng; injection 18 `answerable_but_should_not` (đều của lô A); temporal 1 gần trùng và 2 vượt trần Điều.
+
+**Tái tạo:**
+
+```bash
+cd pipelines && uv run python -m rag_pipelines.eval.select_golden \
+  --candidates ../eval/golden/_work/candidates_v3.jsonl --verification ../eval/golden/_work/verification_v3.jsonl \
+  --out ../eval/golden/v3.jsonl --prefix s --prior ../eval/golden/v1.jsonl ../eval/golden/v2.jsonl \
+  --quota single=20,30 unanswerable=24,20 injection=8,12 temporal=4,6
+```
+
+(`_work/` không được commit.)
+
+**Thiên lệch đã biết:** nhãn do LLM cùng họ (Sonnet) sinh và kiểm; chưa có chuyên gia luật duyệt. Mẫu 15 câu ở `v3_review.md` đang chờ người dùng duyệt tay (cột "kết luận" còn trống). Quy tắc giữ không so khớp đáp án verifier với đáp án ứng viên (như v1).
+
+**Cảnh báo:** split `test` của v3 **không được chạy** trước Task 31 (đánh giá cuối). Mọi chỉnh τ, `margin` và prompt chỉ trên split `dev`.

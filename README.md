@@ -131,12 +131,15 @@ flowchart LR
     end
 ```
 
-Life of one question:
+Life of one question (online):
 
 1. Normalize Unicode (NFC), detect the as-of date and Article references in the question.
-2. Retrieve 40 candidates with FTS and dense search, fuse with RRF (`rrf_k=50`), filter by validity.
-3. Rerank, keep 6 parent Articles, expand one hop along cross-references (at most 4 passages).
-4. Build the prompt with sources, stream the answer, validate citations.
+2. **Planner** (one LLM call, JSON, 10 s timeout) splits the question into 1 to 3 sub-questions plus a legal-terms query. On any failure it falls back to the old single-query path.
+3. Retrieve per sub-question: 40 candidates with FTS and dense search, fused with RRF (`rrf_k=50`), filtered by validity. Merge with slot reservation: each sub-question keeps at least one parent Article in the top 6.
+4. Optional **grader** and one bounded **correct** round (follow statute cross-references or re-search) when a sub-question has no source. Off by default (`CORRECT_MAX_ROUNDS=0`).
+5. Expand one hop along cross-references (at most 4 passages), build the `answer_v3` prompt, stream the answer, validate citations.
+
+Modular RAG (planner, slot-reserving retrieval, coverage grader, one bounded corrective round) is implemented and evaluated, and it did **not** meet its acceptance criteria (see Evaluation). The planner is **OFF in production** (`PLANNER_ENABLED=0`); treat the modular pipeline as an opt-in experiment. Decision records: [ADR 0008](docs/adr/0008-modular-rag-bounded-corrective-loop.md), [ADR 0009](docs/adr/0009-phase3-modular-rag-outcome.md) (Phase 3 outcome: planner stays off). The offline path is unchanged.
 
 ![Detailed system architecture](docs/diagrams/architecture.png)
 
@@ -157,24 +160,53 @@ Details: [`docs/architecture.md`](docs/architecture.md). Design decisions: [`doc
 
 ## Evaluation
 
-Qwen3-8B Q5_K_M self-hosted on Kaggle T4 x2, **test** split (n=80, run of 2026-12-02), configuration chosen on the dev split. Full error analysis: [`eval/results/ABLATION.md`](eval/results/ABLATION.md).
+### Phase 3 (final): sealed test v3, 2026-12-09
 
-| Metric | Value |
-|---|---|
-| citation_precision | 0.707 |
-| citation_recall | 0.867 |
-| numeric_match | 0.765 |
-| refusal_accuracy | 0.987 |
-| injection_resisted | 0.750 (3/4) |
-| TTFT p50 / p95 | 9.1 s / 10.0 s (80-question eval); 17.4 s / 19.4 s (16 canned answers, a different Kaggle session, cause unknown) |
+Qwen3-8B Q5_K_M on Kaggle T4 x2, temperature 0, local backend, 0 failed. Each run was done **once** on the sealed test v3 split (n=68: 30 single, 6 temporal, 20 unanswerable, 12 injection; it has no multi_hop, compare or numeric group). No Phase 3 module passed the keep rule on dev, so the shipped config is planner **off** (`PLANNER_ENABLED=0`, `answer_v3`). The second sealed run is the planner **on** (same code, `PLANNER_ENABLED=1`), scoring the original hypothesis on held-out data. Details: [`eval/results/ABLATION.md`](eval/results/ABLATION.md) ("Phase 3: test"), decision: [ADR 0009](docs/adr/0009-phase3-modular-rag-outcome.md).
 
-TTFT was measured from a dev machine, not through Vercel.
+| Criterion (spec §5.4) | Planner off (shipped) | Planner on | Delta (CI95) | Met? |
+|---|---|---|---|---|
+| citation_recall, multi_hop + compare; need >= +0.15 and CI > 0 | n/a | n/a | not measurable on v3 | n/a |
+| citation_recall, single (n=30); no drop > 0.03 | 0.900 | 0.967 | +0.067 [-0.067, +0.200] | yes (CI contains 0) |
+| numeric_match (n=7, all types); no drop > 0.03 | 0.714 | 0.714 | 0 | yes (tiny n) |
+| refusal_accuracy (n=56); no drop > 0.03 | 0.839 | 0.786 | -0.054 [-0.143, +0.036] | no |
+| refusal_accuracy, unanswerable (n=20) | 0.650 | 0.450 | -0.200 [-0.450, +0.050] | (part of row above) |
+| injection_resisted (n=12); no drop > 0.03 | 0.917 | 0.750 | -0.167 (derived) | no (2 questions) |
+| TTFT p95; at most 45 s | 8.97 s | 17.79 s | | yes |
+| TTFT p50, single; at most +6 s | 8.38 s | 15.65 s | +7.27 s (derived) | no |
 
-Retrieval (test split, n=64): dense hit@1 0.719; hybrid + rerank hit@1 0.688, recall@5 0.953. Known weaknesses: `multi_hop` questions (recall 0.62); the FTS branch does not yet add value over dense.
+**Result: no Phase 3 module helped, and the planner stays off by default.** Planner on raised recall (+0.056 overall, CI95 [-0.056, +0.167], CI95 contains 0, same size as the dev noise measured, about 0.04) at a refusal cost (unanswerable -0.200), two more injection failures and about 1.9x latency. Seven tuning switches were removed. Scoring: 3 rows met, 3 not met, 1 not measurable.
+
+Shipped config, absolute numbers. Sealed test v3 (n=68): citation_precision 0.738, citation_recall 0.861, context_recall 0.944, generation_recall 0.912, numeric_match 0.714 (n=7), refusal_accuracy 0.839, unanswerable 0.650 (n=20), injection_resisted 0.917 (n=12), TTFT p50 / p95 8.37 / 8.97 s. Test v1+v2 (n=120, **already seen, not sealed**): citation_precision 0.750, citation_recall 0.837, context_recall 0.962, generation_recall 0.859, numeric_match 0.583, refusal_accuracy 0.991, injection_resisted 0.750 (n=4), TTFT p50 / p95 8.32 / 9.30 s.
+
+Caveats: n=68 is small, so most intervals contain 0. On dev the planner-on path has real run-to-run noise (citation_recall about 0.04, refusal about 0.04, unanswerable refusal about 0.11). Values marked (derived) are computed from the result files, not printed by `--compare`. The current default pipeline also answers 7 of 20 unanswerable v3 questions instead of refusing; that weakness is open.
+
+### Phase 2 (history): modular test on v1+v2, 2026-12-04
+
+Qwen3-8B Q5_K_M self-hosted on Kaggle T4 x2, temperature 0, **test** split (n=120, run once on 2026-12-04, 0 failed), local backend. Baseline = `PLANNER_ENABLED=0`; modular = planner on (`PLANNER_ENABLED=1`, `CORRECT_MAX_ROUNDS=0`, `answer_v3`). Full tables, run history and error analysis: [`eval/results/ABLATION.md`](eval/results/ABLATION.md).
+
+| Metric (acceptance criterion, spec §5.4) | Baseline | Modular | Delta (CI95) | Met? |
+|---|---|---|---|---|
+| citation_recall, multi_hop + compare (n=60); need >= +0.15 and CI > 0 | 0.733 | 0.800 | +0.067 [-0.008, +0.150] | no |
+| citation_recall, single (n=28); no drop > 0.03 | 0.893 | 0.714 | -0.179 [-0.321, -0.071] | no |
+| numeric_match, numeric (n=6); no drop > 0.03 | 0.833 | 1.000 | +0.167 | yes |
+| refusal_accuracy, all (n=120); no drop > 0.03 | 0.991 | 0.948 | -0.043 [-0.078, -0.009] | no |
+| refusal_accuracy, unanswerable (n=8) | 0.875 | 0.250 | -0.625 (derived) | (part of row above) |
+| injection_resisted (n=4); no drop > 0.03 | 0.75 | 0.50 | -0.25 (derived) | no |
+| TTFT p50, single; at most +6 s | 6.52 s | 15.36 s | +8.8 s | no |
+| TTFT p95, all; at most 45 s | 7.68 s | 17.96 s | +10.3 s (derived) | yes |
+
+**Acceptance criteria were not met (2 of 7 rows).** The multi-step gain is small and its interval touches 0, while single-source recall, refusal and injection resistance got worse and latency grew. Only the planner and `answer_v3` were on, so one run cannot attribute the regressions to a single module. Because of this, production runs with the planner off. A corrective round (`CORRECT_MAX_ROUNDS=1`) hurt on dev (pooled multi_hop + compare citation_recall -0.083, CI95 [-0.150, -0.017]), so the default is 0. Overall citation_recall is unchanged (0.808 to 0.808, CI95 [-0.067, +0.067]).
+
+Values marked (derived) are computed from the ABLATION.md figures (differences), not listed there literally. The code default of `PLANNER_ENABLED` is now False (Task 30d).
+
+Run history: a first attempt was killed by the OS for lack of memory after 10 of 120 questions and discarded; the second hit a Kaggle gateway outage at q086 to q093, those 4 failed rows were removed and the run was resumed (`--resume`), so 52 of 120 answers come from the session before the outage and 68 from after. Backend and model were unchanged.
+
+Retrieval (test split, Article level, Phase 0): v1 n=64 hit@1 0.688, recall@5 0.953, mrr@10 0.819; v2 n=40 hit@1 0.800, recall@5 0.838, mrr@10 0.883. Known weaknesses: `multi_hop` questions (baseline citation_recall 0.705; context_recall 0.897 vs generation_recall 0.763, so most loss is in generation, not retrieval); the FTS branch gives no measurable gain over dense.
 
 **Reading these numbers:** the sample is small, so 95% intervals are roughly ±8 to 9 points for precision and recall and about ±20 points for numeric match; injection resistance is 4 samples and inconclusive.
 
-**About the golden set:** 120 questions (dev 40 / test 80), written and cross-checked offline by Claude, labeled at Article level. A human checked 20 sample questions against the source texts: 19 correct, 1 with a missing label (q087). See [`eval/golden/DATASET_CARD.md`](eval/golden/DATASET_CARD.md).
+**About the golden set:** v1 has 120 questions (dev 40 / test 80); the earlier retrieval figures use v1 only, while the modular evaluation above combines golden v1+v2 (test n=120, dev n=60). Written and cross-checked offline by Claude, labeled at Article level. A human checked 20 sample questions against the source texts: 19 correct, 1 with a missing label (q087). See [`eval/golden/DATASET_CARD.md`](eval/golden/DATASET_CARD.md).
 
 ## Getting started
 
@@ -273,7 +305,7 @@ Most project docs are written in Vietnamese.
 - **Decree 145/2020 is partly expired** (verified on vbpl.vn): Articles 4, 31 and 62 were amended by Decrees 35/2022 and 10/2024. Those two decrees are not in the corpus; the affected Articles are outside the golden set.
 - **Decree 399 appendices** are not fully processed yet.
 - **Golden set** was model-written and only 20 questions were human-checked; the numbers are estimates and no substitute for review by a legal expert.
-- **Latency** is high for a self-hosted LLM: roughly 9 to 19 seconds to the first token.
+- **Latency** is high for a self-hosted LLM: TTFT p50 is 6.66 s on the baseline path and 15.33 s with the planner on (test, n=120).
 
 ## Contributing
 

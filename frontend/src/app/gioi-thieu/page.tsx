@@ -61,6 +61,10 @@ export default function AboutPage() {
             <strong>Hybrid trong pgvector:</strong> tìm theo từ khóa (tsvector) và theo vector (1024 chiều) trong cùng một hàm SQL, hợp nhất bằng Reciprocal Rank Fusion, lấy 40 ứng viên.
           </li>
           <li>
+            <strong>Modular RAG (thử nghiệm):</strong> planner LLM tách câu hỏi thành tối đa 3 ý, truy hồi từng ý rồi gộp có giữ chỗ cho mỗi ý; grader và một vòng sửa lỗi có sẵn nhưng mặc định tắt. Đã đo trên split test và chưa đạt tiêu chí nhận (xem
+            Kết quả đánh giá), nên production chạy với planner tắt.
+          </li>
+          <li>
             <strong>Rerank:</strong> mô hình xếp hạng lại chấm ứng viên, giữ 6 Điều cha. Nếu điểm cao nhất dưới ngưỡng, hệ thống từ chối và không gọi LLM.
           </li>
           <li>

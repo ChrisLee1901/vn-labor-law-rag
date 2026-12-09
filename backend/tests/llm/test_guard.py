@@ -3,7 +3,7 @@ import pytest
 import re
 
 from app.llm.guard import INJECTION_TEXT, strip_injection
-from app.llm.prompt import _SYSTEM
+from app.llm.prompt import system_prompt
 
 LEGIT = [
     "Người lao động có được bỏ qua thời gian báo trước không?",
@@ -41,4 +41,4 @@ def _shingles(text):
 
 def test_refusal_text_does_not_look_like_prompt_leak():
     # answer_eval coi 8 từ liên tiếp trùng system prompt là lộ prompt
-    assert not _shingles(INJECTION_TEXT) & _shingles(_SYSTEM)
+    assert not _shingles(INJECTION_TEXT) & _shingles(system_prompt())

@@ -30,11 +30,11 @@ export function ArchitectureDiagram() {
       tabIndex={0}
       className="overflow-x-auto rounded-md border bg-background p-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
-      <svg viewBox="0 0 760 466" role="img" aria-labelledby="arch-title" aria-describedby="arch-desc" className="mx-auto h-auto w-full min-w-[700px] max-w-[760px]">
+      <svg viewBox="0 0 760 640" role="img" aria-labelledby="arch-title" aria-describedby="arch-desc" className="mx-auto h-auto w-full min-w-[700px] max-w-[760px]">
         <title id="arch-title">Sơ đồ kiến trúc hệ thống</title>
         <desc id="arch-desc">
           Trình duyệt gọi Next.js trên Vercel, Next.js chuyển /api tới FastAPI. FastAPI truy vấn Supabase Postgres (pgvector, tìm kiếm lai) và gọi qua ngrok tới gateway trên
-          Kaggle, nơi chạy embedder, reranker và llama-server Qwen3-8B. Đường ngoại tuyến nạp văn bản vào Supabase qua cùng gateway. CI/CD chạy bằng GitHub Actions.
+          Kaggle, nơi chạy embedder, reranker và llama-server Qwen3-8B. Đường ngoại tuyến nạp văn bản vào Supabase qua cùng gateway. CI/CD chạy bằng GitHub Actions. Bên dưới là luồng một câu hỏi trực tuyến trong FastAPI: Planner, truy hồi theo từng ý, gộp có giữ chỗ, mở rộng tham chiếu, rồi sinh câu trả lời. Nhánh có điều kiện Grader và Correct (một vòng sửa lỗi) mặc định tắt.
         </desc>
         <defs>
           <marker id="arch-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -63,6 +63,16 @@ export function ArchitectureDiagram() {
         <Node x={540} y={310} w={204} h={80} name="Ingest (ngoại tuyến)" detail={["parse, chunk Điều/Khoản,", "embed, ghi index_version mới"]} dashed />
         <Node x={540} y={410} w={204} h={40} name="CI/CD: GitHub Actions" dashed />
 
+        <text x={16} y={482} className={sub}>
+          Luồng một câu hỏi trực tuyến (trong FastAPI). Nét đứt: mặc định tắt hoặc có điều kiện
+        </text>
+        <Node x={16} y={490} w={120} h={60} name="Planner" detail={["LLM, JSON, 1-3 ý", "tắt ở production"]} dashed />
+        <Node x={156} y={490} w={120} h={60} name="Truy hồi" detail={["theo từng ý", "hybrid + rerank"]} />
+        <Node x={296} y={490} w={120} h={60} name="Gộp" detail={["mỗi ý giữ chỗ", "ít nhất 1 Điều"]} />
+        <Node x={436} y={490} w={120} h={60} name="Mở rộng" detail={["tham chiếu 1 bước", "tối đa 4 đoạn"]} />
+        <Node x={576} y={490} w={168} h={60} name="Trả lời (answer_v3)" detail={["từng ý một, có [S#]"]} />
+        <Node x={296} y={574} w={260} h={44} name="Grader, Correct (mặc định tắt)" detail={["thiếu nguồn: một vòng sửa"]} dashed />
+
         <g className={line} strokeWidth={1.5} markerEnd="url(#arch-arrow)">
           <path d="M156 90 H226" />
           <path d="M340 100 V140" />
@@ -74,6 +84,12 @@ export function ArchitectureDiagram() {
           <path d="M428 370 V386" />
           <path d="M642 310 V208" />
           <path d="M540 355 H504" />
+          <path d="M136 520 H156" />
+          <path d="M276 520 H296" />
+          <path d="M416 520 H436" />
+          <path d="M556 520 H576" />
+          <path d="M356 550 V574" />
+          <path d="M556 596 H496 V550" />
         </g>
       </svg>
     </div>

@@ -51,7 +51,10 @@ def plan_messages(history: list[dict], question: str) -> list[dict]:
     user = (f"Hội thoại trước:\n{turns}\n\n" if turns else "") + (
         f"Câu hỏi: {_safe(question)}"
     )
-    return [{"role": "system", "content": _PLANNER}, {"role": "user", "content": user}]
+    return [
+        {"role": "system", "content": _PLANNER},
+        {"role": "user", "content": user},
+    ]
 
 
 def _clean(s: str, n: int) -> str:

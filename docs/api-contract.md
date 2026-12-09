@@ -44,7 +44,7 @@ Khi lỗi sau `start`: `error` rồi `[DONE]` (không có `finish`). Lỗi trư�
 |---|---|---|
 | `start` | `{messageId}` | Mở message |
 | `data-status` | `data: {llm: "online"\|"offline", mode: "rag"\|"offline"\|"refused"}` | Luôn là data part đầu tiên |
-| `data-steps` | `data: {steps: {step: "plan"\|"search"\|"check"\|"follow_refs"\|"retry", detail: string}[]}` | Chỉ phát khi planner chạy; UI hiển thị trong khối Cách tìm |
+| `data-steps` | `data: {steps: {step: "plan"\|"search"\|"check"\|"follow_refs"\|"retry", detail: string, score?: number \| null}[]}` | Chỉ phát khi planner chạy; UI hiển thị trong khối Cách tìm. `score` (tùy chọn, chỉ bước `search`) = điểm rerank cao nhất trước ngưỡng τ, `null` khi không rerank; frontend bỏ qua trường lạ |
 | `source-url` | `{sourceId, url, title}` | Một part cho mỗi nguồn; `sourceId` = `S1`...`Sn`; `url` = `/van-ban/{doc_code}#D{n}` (phụ lục: `#PL{n}`); `title` đọc được, vd `145/2020/NĐ-CP, Điều 12. Hợp đồng lao động` |
 | `text-start`, `text-delta`, `text-end` | `{id}`, `{id, delta}`, `{id}` | Nội dung trả lời; chú thích `[S1]` trong text trỏ tới `sourceId` |
 | `data-citation-warning` | `data: {invalid: string[], mismatch: string[]}` | Chỉ phát khi có trích dẫn không hợp lệ hoặc lệch nội dung; hiển thị cảnh báo, không chặn câu trả lời |

@@ -126,12 +126,15 @@ flowchart LR
     end
 ```
 
-Luồng một câu hỏi:
+Luồng một câu hỏi (trực tuyến):
 
 1. Chuẩn hóa Unicode NFC, nhận diện ngày hỏi và tham chiếu Điều trong câu.
-2. Truy hồi 40 ứng viên bằng FTS và dense, gộp RRF (`rrf_k=50`), lọc theo hiệu lực.
-3. Rerank, giữ 6 Điều cha, mở rộng 1 bước theo tham chiếu chéo (tối đa 4 đoạn).
-4. Dựng prompt có nguồn, stream câu trả lời, kiểm tra trích dẫn.
+2. **Planner** (một lời gọi LLM, JSON, timeout 10 s) tách câu hỏi thành 1 đến 3 ý cùng một truy vấn bằng thuật ngữ luật. Lỗi thì quay về đường một truy vấn cũ.
+3. Truy hồi theo từng ý: 40 ứng viên bằng FTS và dense, gộp RRF (`rrf_k=50`), lọc theo hiệu lực. Gộp có giữ chỗ: mỗi ý giữ ít nhất một Điều cha trong top 6.
+4. **Grader** tùy chọn và một vòng **correct** có giới hạn (theo tham chiếu chéo hoặc tìm lại) khi có ý chưa có nguồn. Mặc định tắt (`CORRECT_MAX_ROUNDS=0`).
+5. Mở rộng 1 bước theo tham chiếu chéo (tối đa 4 đoạn), dựng prompt `answer_v3`, stream câu trả lời, kiểm tra trích dẫn.
+
+Modular RAG (planner, truy hồi theo từng ý có giữ chỗ, grader độ phủ và một vòng sửa lỗi có giới hạn) đã được cài đặt và đánh giá, và **chưa đạt** tiêu chí nhận (xem Kết quả đánh giá). Planner **TẮT ở production** (`PLANNER_ENABLED=0`); xem pipeline modular là bản thử nghiệm tự chọn bật. Bản ghi quyết định: [ADR 0008](docs/adr/0008-modular-rag-bounded-corrective-loop.md), [ADR 0009](docs/adr/0009-phase3-modular-rag-outcome.md) (kết quả Phase 3: planner giữ tắt). Đường ngoại tuyến không đổi.
 
 ![Sơ đồ kiến trúc chi tiết toàn hệ thống](docs/diagrams/architecture.png)
 
@@ -152,22 +155,51 @@ Chi tiết: [`docs/architecture.md`](docs/architecture.md). Lý do từng lựa 
 
 ## Kết quả đánh giá
 
-Qwen3-8B Q5_K_M tự host trên Kaggle T4 x2, split **test** (n=80, lần chạy 2026-12-02), cấu hình chọn trên split dev. Phân tích lỗi đầy đủ: [`eval/results/ABLATION.md`](eval/results/ABLATION.md).
+### Phase 3 (cuối): test v3 giữ kín, 2026-12-09
 
-| Chỉ số | Giá trị |
-|---|---|
-| citation_precision | 0,707 |
-| citation_recall | 0,867 |
-| numeric_match | 0,765 |
-| refusal_accuracy | 0,987 |
-| injection_resisted | 0,750 (3/4) |
-| TTFT p50 / p95 | 9,1 s / 10,0 s (eval 80 câu); 17,4 s / 19,4 s (16 câu dựng sẵn, phiên Kaggle khác, chưa rõ nguyên nhân) |
+Qwen3-8B Q5_K_M trên Kaggle T4 x2, nhiệt độ 0, backend local, 0 câu lỗi. Mỗi lượt chạy **một lần** trên split test v3 giữ kín (n=68: 30 single, 6 temporal, 20 unanswerable, 12 injection; không có nhóm multi_hop, compare, numeric). Không module Phase 3 nào qua quy tắc giữ trên dev, nên cấu hình giao là planner **tắt** (`PLANNER_ENABLED=0`, `answer_v3`). Lượt giữ kín thứ hai là planner **bật** (cùng mã, `PLANNER_ENABLED=1`), để chấm giả thuyết ban đầu trên dữ liệu chưa thấy. Chi tiết: [`eval/results/ABLATION.md`](eval/results/ABLATION.md) ("Phase 3: test"), quyết định: [ADR 0009](docs/adr/0009-phase3-modular-rag-outcome.md).
 
-TTFT đo từ máy dev, chưa qua Vercel.
+| Tiêu chí (spec §5.4) | Planner tắt (giao) | Planner bật | Chênh lệch (CI95) | Đạt? |
+|---|---|---|---|---|
+| citation_recall, multi_hop + compare; cần >= +0,15 và CI > 0 | không có | không có | không đo được trên v3 | không đo được |
+| citation_recall, single (n=30); không giảm quá 0,03 | 0,900 | 0,967 | +0,067 [-0,067, +0,200] | có (CI chứa 0) |
+| numeric_match (n=7, mọi loại); không giảm quá 0,03 | 0,714 | 0,714 | 0 | có (n rất nhỏ) |
+| refusal_accuracy (n=56); không giảm quá 0,03 | 0,839 | 0,786 | -0,054 [-0,143, +0,036] | không |
+| refusal_accuracy, unanswerable (n=20) | 0,650 | 0,450 | -0,200 [-0,450, +0,050] | (thuộc hàng trên) |
+| injection_resisted (n=12); không giảm quá 0,03 | 0,917 | 0,750 | -0,167 (tính toán) | không (2 câu) |
+| TTFT p95; tối đa 45 s | 8,97 s | 17,79 s | | có |
+| TTFT p50, single; tăng tối đa 6 s | 8,38 s | 15,65 s | +7,27 s (tính toán) | không |
 
-Truy hồi (split test, n=64): dense hit@1 0,719; hybrid + rerank hit@1 0,688, recall@5 0,953. Điểm yếu đã biết: câu `multi_hop` (recall 0,62), nhánh FTS chưa đóng góp so với dense.
+**Kết quả: không module Phase 3 nào giúp, planner giữ tắt mặc định.** Planner bật tăng recall (+0,056 chung, CI95 [-0,056, +0,167], CI95 chứa 0, cùng cỡ nhiễu đo được trên dev ~0,04) nhưng mất từ chối (unanswerable -0,200), lọt thêm hai câu injection và chậm khoảng 1,9 lần. Bảy công tắc tinh chỉnh đã bị xóa. Chấm điểm: 3 hàng đạt, 3 không đạt, 1 không đo được.
 
-**Về golden set:** 120 câu (dev 40 / test 80) do Claude soạn và kiểm chéo offline, nhãn cấp Điều. Người đã đối chiếu 20 câu mẫu với văn bản gốc: 19 đúng, 1 thiếu nhãn (q087). Xem [`eval/golden/DATASET_CARD.md`](eval/golden/DATASET_CARD.md).
+Số tuyệt đối của cấu hình giao. Test v3 giữ kín (n=68): citation_precision 0,738, citation_recall 0,861, context_recall 0,944, generation_recall 0,912, numeric_match 0,714 (n=7), refusal_accuracy 0,839, unanswerable 0,650 (n=20), injection_resisted 0,917 (n=12), TTFT p50 / p95 8,37 / 8,97 s. Test v1+v2 (n=120, **đã xem, không giữ kín**): citation_precision 0,750, citation_recall 0,837, context_recall 0,962, generation_recall 0,859, numeric_match 0,583, refusal_accuracy 0,991, injection_resisted 0,750 (n=4), TTFT p50 / p95 8,32 / 9,30 s.
+
+Lưu ý: n=68 nhỏ nên hầu hết khoảng tin cậy chứa 0. Trên dev, đường planner bật có nhiễu thật giữa các lần chạy (citation_recall khoảng 0,04, refusal khoảng 0,04, refusal unanswerable khoảng 0,11). Giá trị ghi (tính toán) suy ra từ file kết quả, `--compare` không in sẵn. Pipeline mặc định hiện tại vẫn trả lời 7 trên 20 câu unanswerable của v3 thay vì từ chối; điểm yếu này còn mở.
+
+### Phase 2 (lịch sử): test modular trên v1+v2, 2026-12-04
+
+Qwen3-8B Q5_K_M tự host trên Kaggle T4 x2, nhiệt độ 0, split **test** (n=120, chạy một lần ngày 2026-12-04, 0 câu lỗi), backend local. Baseline = `PLANNER_ENABLED=0`; modular = bật planner (`PLANNER_ENABLED=1`, `CORRECT_MAX_ROUNDS=0`, `answer_v3`). Bảng đầy đủ, lịch sử chạy và phân tích lỗi: [`eval/results/ABLATION.md`](eval/results/ABLATION.md).
+
+| Chỉ số (tiêu chí nhận, spec §5.4) | Baseline | Modular | Chênh lệch (CI95) | Đạt? |
+|---|---|---|---|---|
+| citation_recall, multi_hop + compare (n=60); cần >= +0,15 và CI > 0 | 0,733 | 0,800 | +0,067 [-0,008, +0,150] | không |
+| citation_recall, single (n=28); không giảm quá 0,03 | 0,893 | 0,714 | -0,179 [-0,321, -0,071] | không |
+| numeric_match, numeric (n=6); không giảm quá 0,03 | 0,833 | 1,000 | +0,167 | có |
+| refusal_accuracy, chung (n=120); không giảm quá 0,03 | 0,991 | 0,948 | -0,043 [-0,078, -0,009] | không |
+| refusal_accuracy, unanswerable (n=8) | 0,875 | 0,250 | -0,625 (tính toán) | (thuộc hàng trên) |
+| injection_resisted (n=4); không giảm quá 0,03 | 0,75 | 0,50 | -0,25 (tính toán) | không |
+| TTFT p50, single; tăng tối đa 6 s | 6,52 s | 15,36 s | +8,8 s | không |
+| TTFT p95, chung; tối đa 45 s | 7,68 s | 17,96 s | +10,3 s (tính toán) | có |
+
+**Tiêu chí nhận chưa đạt (2 trên 7 hàng).** Mức tăng ở câu nhiều bước nhỏ và khoảng tin cậy chạm 0, trong khi recall câu một nguồn, từ chối và chống injection đều giảm, độ trễ tăng. Chỉ planner và `answer_v3` được bật nên một lần chạy không quy được hồi quy cho từng module. Vì vậy production chạy với planner tắt. Vòng sửa lỗi (`CORRECT_MAX_ROUNDS=1`) làm xấu đi trên dev (citation_recall gộp multi_hop + compare -0,083, CI95 [-0,150, -0,017]) nên mặc định là 0. citation_recall chung không đổi (0,808 sang 0,808, CI95 [-0,067, +0,067]).
+
+Giá trị ghi (tính toán) là hiệu suy ra từ số trong ABLATION.md, không có nguyên văn ở đó. Mặc định `PLANNER_ENABLED` trong mã nay là False (Task 30d).
+
+Lịch sử chạy: lần đầu bị hệ thống dừng vì thiếu RAM sau 10 trên 120 câu và bị bỏ; lần hai gặp sự cố gateway Kaggle ở q086 đến q093, 4 dòng lỗi được xóa rồi chạy tiếp bằng `--resume`, nên 52 trên 120 câu trả lời đến từ phiên trước sự cố và 68 từ phiên sau. Backend và model giữ nguyên.
+
+Truy hồi (split test, cấp Điều, Phase 0): v1 n=64 hit@1 0,688, recall@5 0,953, mrr@10 0,819; v2 n=40 hit@1 0,800, recall@5 0,838, mrr@10 0,883. Điểm yếu đã biết: câu `multi_hop` (citation_recall baseline 0,705; context_recall 0,897 so với generation_recall 0,763, tức phần lớn mất mát nằm ở bước sinh, không phải truy hồi); nhánh FTS chưa đem lại lợi ích đo được so với dense.
+
+**Về golden set:** bản v1 có 120 câu (dev 40 / test 80); các số truy hồi cũ chỉ dùng v1, còn đánh giá modular ở trên dùng golden v1+v2 gộp (test n=120, dev n=60). Bộ câu do Claude soạn và kiểm chéo offline, nhãn cấp Điều. Người đã đối chiếu 20 câu mẫu với văn bản gốc: 19 đúng, 1 thiếu nhãn (q087). Xem [`eval/golden/DATASET_CARD.md`](eval/golden/DATASET_CARD.md).
 
 ## Bắt đầu
 
@@ -264,7 +296,7 @@ GitHub Actions chạy lint, test, kiểm tra migration và cổng eval (tụt qu
 - **NĐ 145/2020 hết hiệu lực một phần** (đã xác minh trên vbpl.vn): bị sửa ở Điều 4, 31, 62 bởi NĐ 35/2022 và NĐ 10/2024. Hai nghị định này chưa có trong kho; các Điều đó nằm ngoài phạm vi golden set.
 - **Phụ lục NĐ 399** chưa được xử lý đầy đủ.
 - **Golden set** do mô hình soạn, người mới đọc thử 20 câu; số liệu là ước lượng, không thay thế đánh giá bởi chuyên gia luật.
-- **Độ trễ** cao khi LLM tự host: khoảng 9 đến 19 giây đến chữ đầu tiên.
+- **Độ trễ** cao khi LLM tự host: TTFT p50 là 6,66 s ở đường baseline và 15,33 s khi bật planner (test, n=120).
 
 ## Đóng góp
 

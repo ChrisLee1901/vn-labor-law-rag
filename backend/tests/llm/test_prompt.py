@@ -1,7 +1,16 @@
 from datetime import date
 
-from app.llm.citations import REFUSAL_TEXT, check_citations, should_refuse
-from app.llm.prompt import _SYSTEM, PROMPT_VERSION, build_messages, condense_messages
+from app.llm.citations import (
+    REFUSAL_TEXT,
+    check_citations,
+    should_refuse,
+)
+from app.llm.prompt import (
+    PROMPT_VERSION,
+    build_messages,
+    condense_messages,
+    system_prompt,
+)
 from app.retrieval.expand import SourceDoc
 from app.retrieval.search import Candidate
 
@@ -98,7 +107,7 @@ def test_sub_questions_block_only_when_two_or_more():
 
 def test_sub_questions_count_in_budget():
     big = [doc(i, i, content="x" * 600) for i in range(1, 6)]
-    kw = {"max_context_chars": len(_SYSTEM) + 1500}
+    kw = {"max_context_chars": len(system_prompt()) + 1500}
     plain = build_messages("q", big, [], AS_OF, **kw)[-1]["content"]
     subs = ["z" * 300, "z" * 300]
     with_subs = build_messages("q", big, [], AS_OF, sub_questions=subs, **kw)[-1][
@@ -123,9 +132,9 @@ def test_history_capped_to_last_6():
 
 def test_budget_stops_adding_sources():
     big = [doc(i, i, content="x" * 600) for i in range(1, 6)]
-    u = build_messages("q", big, [], AS_OF, max_context_chars=len(_SYSTEM) + 1500)[-1][
-        "content"
-    ]
+    u = build_messages(
+        "q", big, [], AS_OF, max_context_chars=len(system_prompt()) + 1500
+    )[-1]["content"]
     assert "[S1]" in u and "[S2]" in u and "[S5]" not in u
 
 
@@ -135,7 +144,7 @@ def test_budget_always_keeps_s1_truncated():
         [doc(1, 1, content="y" * 5000)],
         [],
         AS_OF,
-        max_context_chars=len(_SYSTEM) + 1000,
+        max_context_chars=len(system_prompt()) + 1000,
     )[-1]["content"]
     assert "[S1]" in u and u.count("y") < 1000 and "…" in u
 

@@ -13,7 +13,7 @@ Production đã chạy: https://vn-labor-law-rag.vercel.app (`/api/health` trả
 | Frontend (Next 16) | Chat, Văn bản, Giới thiệu, e2e Playwright, trang lỗi tiếng Việt | xong, 111 test |
 | Kaggle | gateway bảo mật, notebook serve (vòng giữ phiên giới hạn 2 giờ), notebook build llama.cpp, spike SSE/ngrok, `scripts/smoke_llm.py` | **chạy live xong, 3 spike ĐẠT** (xem mục 3) |
 | CI/CD | `ci.yml` + `ci-ok`, gate eval retrieval, `deploy.yml`, `eval-full.yml`, `keepalive.yml`, spike-deploy, Dependabot | CI xanh trên PR #1; deploy chưa chạy thật |
-| Eval | golden 120 câu (dev 40 / test 80), harness retrieval + answer, build-eval cho trang Giới thiệu | code xong, chưa có số liệu thật (`eval.json` = pending) |
+| Eval | golden 120 câu (dev 40 / test 80), harness retrieval + answer, build-eval cho trang Giới thiệu | code xong; `eval.json` vẫn pending. Số đo mới nhất (golden v1+v2) nằm ở `eval/results/ABLATION.md` |
 | Review toàn nhánh | 4 reviewer chia theo khu vực + 1 lượt sửa + 1 lượt re-review + sửa 2 lỗi as_of | xong |
 | Repo / hạ tầng | repo GitHub public, PR #1; project Vercel đã tạo và link; Supabase project (org riêng) tạo ở Sydney; ngrok dev domain có sẵn; `VERCEL_TOKEN` trong GitHub Secrets; `DATABASE_URL` (Production + Preview) trong Vercel env | xong |
 
@@ -63,8 +63,8 @@ Production đã chạy: https://vn-labor-law-rag.vercel.app (`/api/health` trả
 ## Cập nhật 2026-12-02: ingest thật, eval thật
 
 - Supabase thật: 5 migration + `refusal_tau` đã áp; ingest index v1 (8 văn bản, 2496 chunk, `chunks` 26,3 MB). `eval/index`, `eval/cache`, `eval/baselines/main.json` đã commit.
-- Retrieval (test, n=64): dense hit@1 0,719; hybrid 0,312 (FTS kéo xuống); hybrid_rerank 0,688, recall@5 0,953.
-- Answer eval (test, n=80, Qwen3-8B Q5_K_M): citation_precision 0,615, recall 0,570, numeric_match 0,471, refusal_accuracy 0,763, injection 1,0; `multi_hop` yếu nhất (recall 0,08). Chi tiết `eval/results/answers_summary.md`.
+- (Lịch sử 2026-12-02, golden v1; số hiện hành xem `eval/results/ABLATION.md`) Retrieval (test, n=64): dense hit@1 0,719; hybrid 0,312 (FTS kéo xuống); hybrid_rerank 0,688, recall@5 0,953.
+- (Lịch sử 2026-12-02, golden v1 test n=80, đã bị thay bởi baseline n=120 trong ABLATION.md) Answer eval (test, n=80, Qwen3-8B Q5_K_M): citation_precision 0,615, recall 0,570, numeric_match 0,471, refusal_accuracy 0,763, injection 1,0; `multi_hop` yếu nhất (recall 0,08). Chi tiết `eval/results/answers_summary.md`.
 - Preview Vercel: Services + `--prebuilt` chạy được; e2e `docs`/`offline` đỏ cho tới khi preview đọc được index (DB giờ đã có dữ liệu, chạy lại là biết).
 - 16 câu trả lời dựng sẵn đã lưu. τ từ chối chỉnh 0,35 -> 0,001 trên dev.
 - Còn lại: ablation + A/B model (7.2), cải thiện multi_hop và nhánh FTS, spec offline/docs trên preview, video demo (người), Langfuse thật, deploy production (stage G), README có số liệu.
@@ -85,6 +85,19 @@ Production đã chạy: https://vn-labor-law-rag.vercel.app (`/api/health` trả
 ## Modular RAG Phase 1
 
 - Đã làm: planner (tách câu hỏi thành các ý + truy vấn pháp lý), truy hồi nhiều truy vấn gộp một pool, grader + 1 vòng correct (tìm lại hoặc theo `legal_refs`), prompt `answer_v3` trả lời từng ý, part `data-steps` và khối "Cách tìm" trên UI.
-- Mặc định: `PLANNER_ENABLED=true`, `CORRECT_MAX_ROUNDS=1`. Offline không đổi.
-- Phase 2 sẽ đo: eval có/không planner và correct trên split test (chưa có số liệu).
-- Khuyến nghị: đặt `PLANNER_ENABLED=0` trong env production cho tới khi có kết quả eval Phase 2.
+- Mặc định trong mã: `PLANNER_ENABLED=false`, `CORRECT_MAX_ROUNDS=0` (đổi từ 1 sau ablation dev, xem eval/results/ABLATION.md). Offline không đổi.
+
+## Cập nhật 2026-12-04 (Modular RAG)
+
+- Phase 0 đo lại baseline nhiệt độ 0 (test n=120): citation_recall 0,808; lỗi multi_hop chủ yếu ở bước sinh (context_recall 0,897 so với generation_recall 0,763).
+- Ablation dev (n=60): planner làm citation_recall gộp multi_hop + compare 0,767 lên 0,833 (CI95 chứa 0, yếu); vòng correct làm tệ đi (Δ -0,083, CI95 [-0,150, -0,017]) nên `CORRECT_MAX_ROUNDS` mặc định 0.
+- Test cuối (chạy một lần, n=120, 0 lỗi): **tiêu chí nhận không đạt, 2/7 hàng**. multi_hop + compare Δ +0,067 (CI95 [-0,008, +0,150], cần >= +0,15); single citation_recall 0,893 xuống 0,714; refusal_accuracy 0,991 xuống 0,948 (unanswerable 0,875 xuống 0,250, n=8); injection 0,75 xuống 0,50 (n=4); TTFT p50 single +8,8 s (giới hạn +6 s). Chỉ numeric và TTFT p95 (17,96 s) đạt. Chi tiết, lịch sử chạy (gián đoạn RAM, sự cố gateway, `--resume`) ở `eval/results/ABLATION.md`; quyết định ở `docs/adr/0008-modular-rag-bounded-corrective-loop.md`.
+- Khuyến nghị hiện tại: production chạy với `PLANNER_ENABLED=0` (đã đặt trên Vercel); pipeline modular là thử nghiệm tự chọn bật. Mặc định trong mã đã đổi thành `PLANNER_ENABLED=False` ở Task 30d, theo ablation dev; các nút tinh chỉnh planner/cổng/sufficiency/cite-infer/prompt đã xóa.
+- Đã cập nhật: ADR 0008, `docs/architecture.md`, sơ đồ và bảng kết quả trên trang Giới thiệu, README EN và VI.
+
+## Cập nhật 2026-12-09 (Phase 3 Modular RAG, kết thúc)
+
+- Ablation dev tách nguyên nhân và bốn module (`keeporig`, `pv2`, `gate`, `cite`) đều bị bỏ theo quy tắc giữ đặt trước; nhiễu của đường planner bật đã đo (chạy lặp). Bảy công tắc tinh chỉnh đã xóa; `PLANNER_ENABLED=False` mặc định.
+- Test v3 giữ kín (một lần mỗi cấu hình, n=68), planner bật so với tắt: 3 hàng §5.4 đạt, 3 không đạt (refusal 0,839 xuống 0,786, `unanswerable` 0,650 xuống 0,450; injection 0,917 xuống 0,750; TTFT p50 single +7,3 s), 1 không đo được (v3 không có multi_hop/compare). Recall +0,056 (CI95 [-0,056, +0,167], chứa 0, cùng cỡ nhiễu đo được trên dev ~0,04).
+- Cấu hình giao (planner tắt): test v3 citation_recall 0,861, refusal 0,839; test v1+v2 (đã xem, không giữ kín, n=120) citation_recall 0,837, refusal 0,991.
+- Điểm yếu còn mở: câu thiếu căn cứ (`unanswerable` v3 0,650, n=20). Chi tiết `eval/results/ABLATION.md` ("Phase 3: test"), quyết định `docs/adr/0009-phase3-modular-rag-outcome.md`. Việc người dùng còn lại: duyệt 15 dòng mẫu trong `eval/golden/v3_review.md` (chưa làm), push, mở PR, tắt Kaggle và Docker.

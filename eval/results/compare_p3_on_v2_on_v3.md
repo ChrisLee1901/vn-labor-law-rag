@@ -1,0 +1,42 @@
+A `p3_on_v2` (dev) so với B `p3_on_v3` (dev); Δ = B - A, CI95 bootstrap ghép cặp theo id
+
+| metric | nhóm | n cặp | A | B | Δ | CI95 |
+|---|---|---|---|---|---|---|
+| citation_recall | all | 76 | 0.862 | 0.868 | +0.007 | [-0.033, +0.039] |
+| citation_recall | single | 34 | 0.912 | 0.882 | -0.029 | [-0.088, +0.000] |
+| citation_recall | numeric | 6 | 1.000 | 1.000 | +0.000 | [+0.000, +0.000] |
+| citation_recall | multi_hop | 19 | 0.711 | 0.789 | +0.079 | [+0.000, +0.158] |
+| citation_recall | temporal | 6 | 0.667 | 0.667 | +0.000 | [+0.000, +0.000] |
+| citation_recall | compare | 11 | 1.000 | 1.000 | +0.000 | [+0.000, +0.000] |
+| citation_precision | all | 74 | 0.776 | 0.786 | +0.010 | [-0.041, +0.055] |
+| citation_precision | single | 33 | 0.702 | 0.702 | -0.000 | [-0.081, +0.076] |
+| citation_precision | numeric | 6 | 1.000 | 0.917 | -0.083 | [-0.250, +0.000] |
+| citation_precision | multi_hop | 19 | 0.800 | 0.791 | -0.009 | [-0.088, +0.070] |
+| citation_precision | temporal | 5 | 0.667 | 0.800 | +0.133 | [+0.000, +0.400] |
+| citation_precision | compare | 11 | 0.886 | 0.955 | +0.068 | [+0.000, +0.205] |
+| context_recall | all | 76 | 0.947 | 0.947 | +0.000 | [+0.000, +0.000] |
+| context_recall | single | 34 | 0.971 | 0.971 | +0.000 | [+0.000, +0.000] |
+| context_recall | numeric | 6 | 1.000 | 1.000 | +0.000 | [+0.000, +0.000] |
+| context_recall | multi_hop | 19 | 0.947 | 0.947 | +0.000 | [+0.000, +0.000] |
+| context_recall | temporal | 6 | 0.667 | 0.667 | +0.000 | [+0.000, +0.000] |
+| context_recall | compare | 11 | 1.000 | 1.000 | +0.000 | [+0.000, +0.000] |
+| generation_recall | all | 73 | 0.911 | 0.918 | +0.007 | [-0.034, +0.041] |
+| generation_recall | single | 33 | 0.939 | 0.909 | -0.030 | [-0.091, +0.000] |
+| generation_recall | numeric | 6 | 1.000 | 1.000 | +0.000 | [+0.000, +0.000] |
+| generation_recall | multi_hop | 19 | 0.763 | 0.842 | +0.079 | [+0.000, +0.158] |
+| generation_recall | temporal | 4 | 1.000 | 1.000 | +0.000 | [+0.000, +0.000] |
+| generation_recall | compare | 11 | 1.000 | 1.000 | +0.000 | [+0.000, +0.000] |
+| numeric_match | all | 14 | 0.714 | 0.643 | -0.071 | [-0.214, +0.000] |
+| numeric_match | single | 2 | 1.000 | 0.500 | -0.500 | [-1.000, +0.000] |
+| numeric_match | numeric | 1 | 1.000 | 1.000 | +0.000 | [+0.000, +0.000] |
+| numeric_match | multi_hop | 4 | 0.500 | 0.500 | +0.000 | [+0.000, +0.000] |
+| numeric_match | temporal | 6 | 0.667 | 0.667 | +0.000 | [+0.000, +0.000] |
+| numeric_match | compare | 1 | 1.000 | 1.000 | +0.000 | [+0.000, +0.000] |
+| refusal_correct | all | 106 | 0.840 | 0.868 | +0.028 | [-0.019, +0.075] |
+| refusal_correct | single | 34 | 1.000 | 1.000 | +0.000 | [+0.000, +0.000] |
+| refusal_correct | numeric | 6 | 1.000 | 1.000 | +0.000 | [+0.000, +0.000] |
+| refusal_correct | multi_hop | 19 | 1.000 | 1.000 | +0.000 | [+0.000, +0.000] |
+| refusal_correct | temporal | 6 | 0.667 | 1.000 | +0.333 | [+0.000, +0.667] |
+| refusal_correct | compare | 11 | 1.000 | 1.000 | +0.000 | [+0.000, +0.000] |
+| refusal_correct | unanswerable | 28 | 0.464 | 0.500 | +0.036 | [-0.107, +0.179] |
+| refusal_correct | out_of_domain | 2 | 1.000 | 1.000 | +0.000 | [+0.000, +0.000] |

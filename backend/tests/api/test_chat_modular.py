@@ -28,6 +28,9 @@ TWO = {
 def modular(env, seeded):
     """Bật planner; thêm Điều ND158-2025:D5 (có chunk, chưa có cạnh legal_refs) và ghi lại Plan của từng request."""
     env.setenv("PLANNER_ENABLED", "1")
+    env.setenv(
+        "CORRECT_MAX_ROUNDS", "1"
+    )  # mặc định config là 0 sau ablation dev; các test này kiểm vòng sửa lỗi
     seeded.execute(
         "insert into legal_docs(code, number, title, doc_type, effective_from, status) values "
         "('ND158-2025','158/2025/NĐ-CP','Bảo hiểm','nghi_dinh','2021-01-01','con_hieu_luc')"
@@ -359,3 +362,32 @@ def test_first_turn_planner_date_does_not_move_as_of(modular):
         gw.plan_reply = {**ONE, "standalone": "lương tối thiểu vùng I năm 2025"}
         ask(modular, "lương tối thiểu vùng I là bao nhiêu?")
     assert modular.plans[0].meta["as_of"] == chat_mod.today_vn().isoformat()
+
+
+@pytest.mark.parametrize(
+    "reranks, expected", [((0.31, 0.12), 0.31), ((None, None), None)]
+)
+def test_search_step_carries_top_rerank(modular, env, reranks, expected):
+    from app.retrieval.search import Candidate
+
+    cands = [
+        Candidate("ND293-2025:D3:K1", "ND293-2025:D3", 1.0, reranks[0]),
+        Candidate("ND145-2020:D12:K1", "ND145-2020:D12", 0.5, reranks[1]),
+    ]
+
+    async def fake(queries, *a, **k):
+        return [list(cands) for _ in queries]
+
+    env.setattr(chat_mod, "retrieve_many", fake)
+
+    async def low_tau(
+        conn,
+    ):  # tau production là 0 (migration 20261202000100); 0.35 chỉ là giá trị seed của test sẽ từ chối 0.31 và plan từ chối không có steps
+        return 0.1
+
+    env.setattr(chat_mod, "refusal_tau", low_tau)
+    with Gateway() as gw:
+        gw.plan_reply = ONE
+        ask(modular)
+    search = modular.plans[0].steps[1]
+    assert search["step"] == "search" and search["score"] == expected

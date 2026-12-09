@@ -16,6 +16,10 @@ _CONDENSE = (_DIR / "condense_v1.md").read_text(encoding="utf-8").strip()
 _MIN_S1 = 300  # ký tự tối thiểu giữ lại cho S1 khi phải cắt
 
 
+def system_prompt() -> str:
+    return _SYSTEM
+
+
 def _d(d: date) -> str:
     return d.strftime("%d/%m/%Y")
 
@@ -68,7 +72,8 @@ def build_messages(
     if sub_questions and len(sub_questions) >= 2:
         items = "\n".join(f"{i}. {_safe(q)}" for i, q in enumerate(sub_questions, 1))
         subs = f"Các ý cần trả lời:\n{items}\n\n"
-    used = len(_SYSTEM) + len(question) + len(subs)
+    system = system_prompt()
+    used = len(system) + len(question) + len(subs)
     used += sum(len(m["content"]) for m in history)
     blocks: list[str] = []
     for s in sources:
@@ -88,7 +93,7 @@ def build_messages(
         f"{subs}Câu hỏi: {question}"
     )
     return [
-        {"role": "system", "content": _SYSTEM},
+        {"role": "system", "content": system},
         *history,
         {"role": "user", "content": user},
     ]

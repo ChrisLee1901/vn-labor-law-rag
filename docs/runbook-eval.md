@@ -29,6 +29,10 @@ uv run python -m rag_pipelines.eval.answer_eval --label Qwen3-8B-Q5_K_M --markdo
 
 Thoát 0 = đủ 80 câu; 2 = tham số sai (chỉ chấp nhận `--split test`); 3 = dừng giữa chừng, không có file.
 
+Chạy lâu có thể bị ngắt: mỗi câu xong được ghi (fsync) vào `<out>.partial.jsonl` kèm câu hỏi và câu trả lời đầy đủ. Chạy lại đúng lệnh cũ, thêm `--resume`, để làm tiếp; không có `--resume` mà đã có file partial thì lệnh từ chối chạy (xóa file nếu muốn chạy lại từ đầu).
+Câu `failed` cũng được coi là đã chạy, resume không thử lại; dòng cuối bị cắt dở thì bị bỏ và câu đó chạy lại. Phải giữ nguyên cấu hình backend (`PLANNER_ENABLED`, `CORRECT_MAX_ROUNDS`, model), `--label`, `--split`, `--out`.
+Xong thì partial đổi tên thành `<out>.questions.jsonl` (lưu câu hỏi + trả lời đầy đủ; đừng commit).
+
 ## Chạy trên backend local (tránh trần production)
 
 Không có `UPSTASH_REDIS_REST_*` thì backend không giới hạn tần suất, nên dùng `--delay-s 0`. Cần DB local có chỉ mục đang hoạt động và gateway Kaggle online:

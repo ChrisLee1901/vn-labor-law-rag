@@ -13,8 +13,8 @@ class Settings(BaseSettings):
     LLM_API_KEY: str = ""
     CRON_SECRET: str | None = None
     EXPAND_MAX_EXTRA: int = 4  # số đoạn tối đa mở rộng theo tham chiếu 1 bước; 0 = tắt (dùng khi đo ablation)
-    PLANNER_ENABLED: bool = True  # False = bỏ planner/grader, giữ luồng condense + một truy vấn (dùng khi đo ablation)
-    CORRECT_MAX_ROUNDS: int = 1  # số vòng grader + sửa lỗi tối đa; 0 = tắt grader
+    PLANNER_ENABLED: bool = False  # True = bật planner (tách ý + nhiều truy vấn); mặc định tắt theo ablation dev Phase 3
+    CORRECT_MAX_ROUNDS: int = 0  # số vòng grader + sửa lỗi tối đa; 0 = tắt grader
     LANGFUSE_PUBLIC_KEY: str | None = None
     LANGFUSE_SECRET_KEY: str | None = None
     LANGFUSE_HOST: str | None = None

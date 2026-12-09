@@ -30,14 +30,22 @@ from app.legal.dates import extract_as_of, extract_as_ofs
 from app.legal.ids import is_appendix_id
 from app.legal.normalize import nfc, question_key
 from app.llm.guard import INJECTION_TEXT, strip_injection
-from app.llm.citations import REFUSAL_TEXT, check_citations, should_refuse
+from app.llm.citations import (
+    REFUSAL_TEXT,
+    check_citations,
+    should_refuse,
+)
 from app.llm.gateway import Gateway
 from app.llm.grader import grade
 from app.llm.planner import QueryPlan, make_plan
-from app.llm.prompt import PROMPT_VERSION, build_messages, condense_messages
+from app.llm.prompt import build_messages, condense_messages, PROMPT_VERSION
 from app.retrieval.correct import correct
 from app.retrieval.expand import SourceDoc, expand
-from app.retrieval.multi import merge_slots, retrieve_many, rrf_merge
+from app.retrieval.multi import (
+    merge_slots,
+    retrieve_many,
+    rrf_merge,
+)
 from app.retrieval.search import MAX_QUERY_CHARS, retrieve
 from app.tracing import Trace, run_bounded
 
@@ -183,9 +191,10 @@ async def _modular_candidates(
 ) -> list[SourceDoc]:
     """Truy hồi nhiều truy vấn x mốc -> expand -> (n >= 2) grader + một vòng correct. Ghi `steps` / `meta`; [] nghĩa là từ chối."""
     subs, n = plan.sub_questions, len(plan.sub_questions)
-    queries = (
-        subs if n >= 2 else list(dict.fromkeys([plan.standalone, plan.legal_query]))
-    )
+    if n >= 2:
+        queries = subs
+    else:
+        queries = list(dict.fromkeys([plan.standalone, plan.legal_query]))
     lists = await retrieve_many(
         queries,
         as_ofs,
@@ -198,13 +207,20 @@ async def _modular_candidates(
             :MAX_QUERY_CHARS
         ],  # câu gốc: ID nêu rõ vẫn được ghim dù planner viết lại
     )
-    steps.append({"step": "search", "detail": f"Tìm theo {len(queries)} truy vấn"})
     if n >= 2:
         cands = merge_slots(lists)
     else:  # lists xếp theo (truy vấn, mốc): mỗi mốc gộp RRF các truy vấn của nó, rồi xen kẽ giữa các mốc
         cands = merge_slots(
             [rrf_merge(lists[j :: len(as_ofs)]) for j in range(len(as_ofs))]
         )
+    scores = [c.rerank for c in cands if c.rerank is not None]
+    steps.append(
+        {
+            "step": "search",
+            "detail": f"Tìm theo {len(queries)} truy vấn",
+            "score": max(scores) if scores else None,
+        }
+    )
     if not cands or should_refuse(cands, tau):
         return []
     as_of = as_ofs[0]
@@ -288,15 +304,17 @@ async def build_plan(
     search_q = question
     steps: list[dict] = []
     qplan = None
-    if online and get_settings().PLANNER_ENABLED:
+    cfg = get_settings()
+    if online and cfg.PLANNER_ENABLED:
         with trace.span("plan"):
             qplan = await make_plan(gw, history, question)
+    has_user_turn = any(m["role"] == "user" for m in history)
     if qplan:
         search_q = qplan.standalone
         steps.append(
             {"step": "plan", "detail": f"Tách thành {len(qplan.sub_questions)} ý"}
         )
-    elif online and any(m["role"] == "user" for m in history):  # từ lượt hỏi thứ 2
+    elif online and has_user_turn:  # từ lượt hỏi thứ 2
         with trace.span("condense"):
             try:
                 async with asyncio.timeout(CONDENSE_TIMEOUT_S):
@@ -306,7 +324,6 @@ async def build_plan(
                 search_q = condensed[:MAX_Q] or question
             except Exception as e:  # condense hỏng thì dùng câu hỏi gốc
                 log.warning("condense failed, using raw question: %r", e)
-    has_user_turn = any(m["role"] == "user" for m in history)
     if (
         as_of_req is None and as_of == today
     ):  # câu hỏi không nêu ngày: lấy từ câu độc lập (chỉ từ lượt 2, planner không được tự thêm ngày) / lượt user trước
@@ -384,7 +401,12 @@ async def build_plan(
                     max_extra=get_settings().EXPAND_MAX_EXTRA if online else 0,
                 )
     if not docs:
-        return Plan("refused", llm, text=REFUSAL_TEXT, meta={**meta, "mode": "refused"})
+        return Plan(
+            "refused",
+            llm,
+            text=REFUSAL_TEXT,
+            meta={**meta, "mode": "refused"},
+        )
     sources = _source_parts(docs)
     if not online:
         listing = "\n".join(f"- [{sid}] {title}" for sid, _, title in sources)
