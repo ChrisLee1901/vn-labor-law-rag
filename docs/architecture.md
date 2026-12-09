@@ -42,7 +42,7 @@ flowchart LR
 
 ## Một câu hỏi, chế độ trực tuyến (Modular RAG)
 
-Luồng theo spec `docs/superpowers/specs/2026-12-03-modular-rag-design.md` §5.3. Quyết định và kết quả đo: [ADR 0008](adr/0008-modular-rag-bounded-corrective-loop.md), `eval/results/ABLATION.md`.
+Luồng theo spec `docs/superpowers/specs/2026-12-03-modular-rag-design.md` §5.3. Quyết định và kết quả đo: [ADR 0008](adr/0008-modular-rag-bounded-corrective-loop.md), [ADR 0009](adr/0009-phase3-modular-rag-outcome.md) (Phase 3), `eval/results/ABLATION.md`.
 
 ```mermaid
 flowchart TD
@@ -99,7 +99,7 @@ sequenceDiagram
 ```
 
 Công tắc và mặc định:
-- Planner: `PLANNER_ENABLED`, mặc định trong mã là `False` (Task 30d). **Production cũng đặt `0`** (planner tắt): pipeline quay về condense + một truy vấn như trước, vì bài test cuối không đạt tiêu chí nhận (recall câu một nguồn, từ chối và injection giảm, TTFT tăng). Pipeline modular là thử nghiệm tự chọn bật.
+- Planner: `PLANNER_ENABLED`, mặc định trong mã là `False` (Task 30d). **Production cũng đặt `0`** (planner tắt): pipeline quay về condense + một truy vấn như trước, vì bài test cuối không đạt tiêu chí nhận (recall câu một nguồn, từ chối và injection giảm, TTFT tăng). Pipeline modular là thử nghiệm tự chọn bật. Phase 3 (test v3 giữ kín, n=68, planner bật so với tắt): refusal 0,839 xuống 0,786 (`unanswerable` 0,650 xuống 0,450), injection 0,917 xuống 0,750, TTFT p50 single +7,3 s, recall +0,056 (CI chứa 0); không module nào qua quy tắc giữ, bảy công tắc tinh chỉnh đã xóa (ADR 0009).
 - Grader và correct: `CORRECT_MAX_ROUNDS`, mặc định `0` (tắt) sau ablation dev. Nhánh `grade -> correct` trong sơ đồ chỉ chạy khi đặt giá trị >= 1.
 - Timeout và đường lùi: planner timeout 10 s, lỗi hoặc JSON sai thì dùng câu gốc (hoặc condense từ lượt 2). Ngân sách 45 s tính từ đầu `build_plan`; quá thì bỏ grader/correct để còn thời gian stream. Gọi gateway luôn có timeout connect 3 s, read 60 s.
 - Điểm rerank cao nhất dưới ngưỡng thì từ chối, không gọi LLM sinh (như trước).

@@ -42,11 +42,14 @@ afterEach(() => {
 describe("/gioi-thieu", () => {
   it("shows the pending note, the methodology and no table or number while results are pending", () => {
     render(<AboutPage />);
-    expect(screen.getByText("Bảng truy xuất, chất lượng câu trả lời và độ trễ theo từng chế độ (từ eval.json) chưa được công bố. Bảng Modular RAG bên dưới là lần chạy test Phase 2 đã đo, sao chép từ eval/results/ABLATION.md.")).toBeInTheDocument();
+    expect(screen.getByText("Bảng truy xuất, chất lượng câu trả lời và độ trễ theo từng chế độ (từ eval.json) chưa được công bố. Các bảng Phase 3 và Modular RAG bên dưới là lần chạy đã đo, sao chép từ eval/results/ABLATION.md.")).toBeInTheDocument();
     const modular = screen.getByRole("table", { name: /Modular RAG so với baseline/ });
     for (const c of ["0.733", "0.800", "-0.625 (tính từ ABLATION.md)", "+10.3 s (tính từ ABLATION.md)", "+0.067 [-0.008, +0.150]", "15.36 s"]) expect(within(modular).getByText(c)).toBeInTheDocument();
-    // chỉ còn bảng Modular RAG (số tĩnh từ ABLATION.md), không có bảng ablation/câu trả lời/độ trễ
-    expect(screen.getAllByRole("table")).toHaveLength(1);
+    const phase3 = screen.getByRole("table", { name: /Phase 3, planner bật so với tắt/ });
+    for (const c of ["0.900", "0.967", "-0.054 [-0.143, +0.036]", "-0.200 [-0.450, +0.050]", "-0.167 (tính từ hai file kết quả)", "17.79 s", "+7.27 s (tính từ kết quả từng câu)"]) expect(within(phase3).getByText(c)).toBeInTheDocument();
+    expect(screen.getByText(/3 hàng đạt, 3 không đạt, 1 không đo được/)).toBeInTheDocument();
+    // chỉ còn hai bảng tĩnh từ ABLATION.md (Phase 3 và Modular RAG), không có bảng ablation/câu trả lời/độ trễ
+    expect(screen.getAllByRole("table")).toHaveLength(2);
     expect(screen.getByRole("table", { name: /Modular RAG so với baseline/ })).toBeInTheDocument();
     expect(screen.getByText(/Tiêu chí nhận không đạt \(2 trong 7 hàng đạt\)/)).toBeInTheDocument();
     expect(screen.getByText(/2 trong 7/)).toBeInTheDocument();
@@ -103,7 +106,7 @@ describe("/gioi-thieu", () => {
   it("omits the answer and latency blocks when the run had no such data", () => {
     state.value = { status: "ready", retrieval: { n_queries: 68 }, ablation: READY.ablation };
     render(<AboutPage />);
-    expect(screen.getAllByRole("table")).toHaveLength(2);
+    expect(screen.getAllByRole("table")).toHaveLength(3);
     // retrieval-only run: no glossary rows for metrics that were not produced
     expect(screen.getByText(/Tỷ lệ Điều đúng \(gold\) nằm trong k kết quả đầu/)).toBeInTheDocument();
     expect(screen.queryByText(/Độ chính xác trích dẫn/)).toBeNull();

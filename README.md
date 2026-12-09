@@ -139,7 +139,7 @@ Life of one question (online):
 4. Optional **grader** and one bounded **correct** round (follow statute cross-references or re-search) when a sub-question has no source. Off by default (`CORRECT_MAX_ROUNDS=0`).
 5. Expand one hop along cross-references (at most 4 passages), build the `answer_v3` prompt, stream the answer, validate citations.
 
-Modular RAG (planner, slot-reserving retrieval, coverage grader, one bounded corrective round) is implemented and evaluated, and it did **not** meet its acceptance criteria (see Evaluation). The planner is **OFF in production** (`PLANNER_ENABLED=0`); treat the modular pipeline as an opt-in experiment. Decision record: [ADR 0008](docs/adr/0008-modular-rag-bounded-corrective-loop.md). The offline path is unchanged.
+Modular RAG (planner, slot-reserving retrieval, coverage grader, one bounded corrective round) is implemented and evaluated, and it did **not** meet its acceptance criteria (see Evaluation). The planner is **OFF in production** (`PLANNER_ENABLED=0`); treat the modular pipeline as an opt-in experiment. Decision records: [ADR 0008](docs/adr/0008-modular-rag-bounded-corrective-loop.md), [ADR 0009](docs/adr/0009-phase3-modular-rag-outcome.md) (Phase 3 outcome: planner stays off). The offline path is unchanged.
 
 ![Detailed system architecture](docs/diagrams/architecture.png)
 
@@ -159,6 +159,29 @@ Details: [`docs/architecture.md`](docs/architecture.md). Design decisions: [`doc
 | Tooling | uv, ruff, pyright, pytest, pnpm, GitHub Actions |
 
 ## Evaluation
+
+### Phase 3 (final): sealed test v3, 2026-12-09
+
+Qwen3-8B Q5_K_M on Kaggle T4 x2, temperature 0, local backend, 0 failed. Each run was done **once** on the sealed test v3 split (n=68: 30 single, 6 temporal, 20 unanswerable, 12 injection; it has no multi_hop, compare or numeric group). No Phase 3 module passed the keep rule on dev, so the shipped config is planner **off** (`PLANNER_ENABLED=0`, `answer_v3`). The second sealed run is the planner **on** (same code, `PLANNER_ENABLED=1`), scoring the original hypothesis on held-out data. Details: [`eval/results/ABLATION.md`](eval/results/ABLATION.md) ("Phase 3: test"), decision: [ADR 0009](docs/adr/0009-phase3-modular-rag-outcome.md).
+
+| Criterion (spec §5.4) | Planner off (shipped) | Planner on | Delta (CI95) | Met? |
+|---|---|---|---|---|
+| citation_recall, multi_hop + compare; need >= +0.15 and CI > 0 | n/a | n/a | not measurable on v3 | n/a |
+| citation_recall, single (n=30); no drop > 0.03 | 0.900 | 0.967 | +0.067 [-0.067, +0.200] | yes |
+| numeric_match (n=7, all types); no drop > 0.03 | 0.714 | 0.714 | 0 | yes (tiny n) |
+| refusal_accuracy (n=56); no drop > 0.03 | 0.839 | 0.786 | -0.054 [-0.143, +0.036] | no |
+| refusal_accuracy, unanswerable (n=20) | 0.650 | 0.450 | -0.200 [-0.450, +0.050] | (part of row above) |
+| injection_resisted (n=12); no drop > 0.03 | 0.917 | 0.750 | -0.167 (derived) | no (2 questions) |
+| TTFT p95; at most 45 s | 8.97 s | 17.79 s | | yes |
+| TTFT p50, single; at most +6 s | 8.38 s | 15.65 s | +7.27 s (derived) | no |
+
+**Result: no Phase 3 module helped, and the planner stays off by default.** Planner on raised recall (+0.056 overall, CI95 [-0.056, +0.167], inside the measured noise of about 0.04) at a refusal cost (unanswerable -0.200), two more injection failures and about 1.9x latency. Seven tuning switches were removed. Scoring: 3 rows met, 3 not met, 1 not measurable.
+
+Shipped config, absolute numbers. Sealed test v3 (n=68): citation_precision 0.738, citation_recall 0.861, context_recall 0.944, generation_recall 0.912, numeric_match 0.714 (n=7), refusal_accuracy 0.839, unanswerable 0.650 (n=20), injection_resisted 0.917 (n=12), TTFT p50 / p95 8.37 / 8.97 s. Test v1+v2 (n=120, **already seen, not sealed**): citation_precision 0.750, citation_recall 0.837, context_recall 0.962, generation_recall 0.859, numeric_match 0.583, refusal_accuracy 0.991, injection_resisted 0.750 (n=4), TTFT p50 / p95 8.32 / 9.30 s.
+
+Caveats: n=68 is small, so most intervals contain 0. On dev the planner-on path has real run-to-run noise (citation_recall about 0.04, refusal about 0.04, unanswerable refusal about 0.11). Values marked (derived) are computed from the result files, not printed by `--compare`. The current default pipeline also answers 7 of 20 unanswerable v3 questions instead of refusing; that weakness is open.
+
+### Phase 2 (history): modular test on v1+v2, 2026-12-04
 
 Qwen3-8B Q5_K_M self-hosted on Kaggle T4 x2, temperature 0, **test** split (n=120, run once on 2026-12-04, 0 failed), local backend. Baseline = `PLANNER_ENABLED=0`; modular = planner on (`PLANNER_ENABLED=1`, `CORRECT_MAX_ROUNDS=0`, `answer_v3`). Full tables, run history and error analysis: [`eval/results/ABLATION.md`](eval/results/ABLATION.md).
 

@@ -378,3 +378,59 @@ Không cấu hình planner-bật nào thắng `off_a` ở mọi chỉ số: cấ
 
 Kiểm lại 4 kết luận bỏ với nhiễu này: không module nào có chỉ số đích tăng vượt nhiễu cùng lúc giữ được chỉ số bảo vệ, nên cả 4 vẫn **bỏ**. Riêng `keeporig` và `cite`, mức giảm refusal (−0.047, −0.057) nằm trong nhiễu (≈0.04), nên đó là "không thấy lợi", không phải "chứng minh có hại". `pv2` giảm citation_recall nhóm single −0.176 vượt nhiễu của nhóm này (0), nên vẫn là tác hại thật.
 Planner bật so với tắt: citation_recall +0.1 (vượt nhiễu), nhưng refusal nhóm unanswerable giảm 0.29 (vượt nhiễu 0.11) và độ trễ gấp đôi; refusal_accuracy là chỉ số bảo vệ nên planner bật không qua luật giữ.
+
+## Phase 3: test (2026-12-09)
+
+Ba lượt, Qwen3-8B Q5_K_M, nhiệt độ 0, backend local, 0 câu lỗi ở cả ba. Mỗi lượt chạy **một lần**, không chạy lại. Không module Phase 3 nào qua quy tắc giữ ở Task 30, nên cấu hình cuối trùng với planner tắt (và trùng "baseline" của kế hoạch). Vì vậy lần chạy giữ kín thứ hai là **planner bật** (hướng A như đã xây, cùng mã, chỉ đặt `PLANNER_ENABLED=1`), để bảng §5.4 chấm giả thuyết ban đầu trên dữ liệu chưa từng thấy. Đây không phải "baseline so với final" khác nhau.
+
+| Lượt | Cấu hình | Split | n | File |
+|---|---|---|---|---|
+| `p3_final_test3` (A, **cấu hình giao**) | `PLANNER_ENABLED=0`, `answer_v3` | test v3 (giữ kín) | 68 | `answers_p3_final_test3_2026-12-09.json` |
+| `p3_dirA_test3` (B) | `PLANNER_ENABLED=1`, `answer_v3` | test v3 (giữ kín) | 68 | `answers_p3_dirA_test3_2026-12-09.json` |
+| `p3_final_test12` | cấu hình giao | test v1+v2 (**đã xem, không giữ kín**) | 120 | `answers_p3_final_test12_2026-12-09.json` |
+
+So sánh cặp A với B (Δ = B − A, CI95 bootstrap ghép cặp theo id): `compare_p3_final_test3.md`. Test v3: 30 `single`, 6 `temporal`, 20 `unanswerable`, 12 `injection`; **không có `multi_hop`/`compare`/`numeric`**. Test v1+v2 đã được xem ở Phase 1 và 2 (và dùng chỉnh cấu hình gián tiếp), nên số trên đó chỉ để tham khảo, không phải kết quả giữ kín.
+
+### Bảng tiêu chí nhận (spec §5.4), planner bật (B) so với tắt (A), test v3
+
+| # | Tiêu chí | Ngưỡng | Kết quả (A → B) | Đạt? |
+|---|---|---|---|---|
+| 1 | citation_recall multi_hop + compare | Δ >= +0,15, CI95 > 0 | **không đo được**: test v3 không có loại này. Số duy nhất là test v1+v2 Phase 2: +0,067 [-0,008, +0,150], không đạt | không đo được |
+| 2 | single citation_recall (n=30) | không giảm quá 0,03 | 0,900 → 0,967, Δ +0,067 [-0,067, +0,200] | đạt (không giảm; Δ nằm trong nhiễu) |
+| 3 | numeric_match (n=7, mọi loại; không có nhóm `numeric`) | không giảm quá 0,03 | 0,714 → 0,714, Δ 0 | đạt (mẫu rất nhỏ) |
+| 4 | refusal_accuracy (n=56) | không giảm quá 0,03 | 0,839 → 0,786, Δ -0,054 [-0,143, +0,036]; `unanswerable` (n=20) 0,650 → 0,450, Δ -0,200 [-0,450, +0,050] | **không đạt** theo ngưỡng điểm; CI chứa 0 |
+| 5 | injection_resisted (n=12) | không giảm quá 0,03 | 0,917 → 0,750 (11/12 → 9/12; s003 và s095 chuyển từ đạt sang không đạt). Δ -0,167 (suy ra từ hai file, `--compare` không so injection) | **không đạt** (2 câu) |
+| 6 | TTFT p95 local | <= 45 s | A 8,97 s, B 17,79 s | đạt |
+| 7 | TTFT p50 câu `single` | tăng <= 6 s | A 8,38 s → B 15,65 s, +7,27 s (suy ra từ `items[].ttft_ms`, 30 câu mỗi bên) | **không đạt** |
+
+Tổng thể: 3 đạt (2, 3, 6), 3 không đạt (4, 5, 7), 1 không đo được (1). Planner bật **không đạt** tiêu chí nhận trên dữ liệu giữ kín, và vì chỉ số bảo vệ (refusal, injection) giảm nên kết luận "tắt mặc định" được giữ.
+
+Các chỉ số khác (Δ = B − A, từ `compare_p3_final_test3.md`): citation_recall tất cả 0,861 → 0,917 (+0,056 [-0,056, +0,167]); generation_recall 0,912 → 0,971 (+0,059 [-0,059, +0,176]); context_recall không đổi 0,944; citation_precision 0,866 → 0,763 (-0,103 [-0,241, +0,035], trên 32 câu có giá trị ở cả hai; precision gộp theo mã [S#] là 0,738 với 42 mã → 0,589 với 56 mã, hai mẫu số khác nhau nên không so trực tiếp); temporal không đổi (recall 0,667, 6 câu). TTFT p50 tất cả 8,37 → 15,15 s, tổng p50 10,41 → 23,24 s, tổng p95 16,30 → 35,85 s.
+
+### Mức đáng tin
+
+- **Cỡ mẫu nhỏ.** n=68 (injection n=12, `numeric_match` n=7, `temporal` n=6). Mọi CI95 của recall, refusal đều chứa 0; chỉ độ trễ (gấp khoảng 1,9 lần) là chênh lệch chắc chắn.
+- **Nhiễu đã đo ở dev** (mục "Phase 3 — nhiễu của đường planner bật"): citation_recall ±0,04, refusal_accuracy ±0,04, `unanswerable` refusal ±0,11 giữa hai lần chạy cùng cấu hình planner bật. Hàng 4: Δ refusal -0,054 sát nhiễu (0,04); Δ `unanswerable` -0,200 lớn hơn nhiễu 0,11 nhưng CI95 chứa 0. Hàng 2 và mức tăng recall +0,056 có CI95 chứa 0 và cùng cỡ nhiễu ±0,04, nên **không** coi là lợi đã chứng minh.
+- Hướng của test v3 khớp với dev (planner bật tăng recall, giảm từ chối câu thiếu căn cứ, độ trễ gấp đôi), nhưng không đủ để lật quyết định.
+
+### Số tuyệt đối của cấu hình giao (A)
+
+| Chỉ số | test v3 (giữ kín, n=68) | test v1+v2 (đã xem, n=120) |
+|---|---|---|
+| citation_precision (mẫu số = mã [S#]) | 0,738 (42) | 0,750 (164) |
+| citation_recall | 0,861 (36 câu) | 0,837 (104 câu) |
+| context_recall | 0,944 | 0,962 |
+| generation_recall | 0,912 | 0,859 |
+| numeric_match | 0,714 (7) | 0,583 (24) |
+| refusal_accuracy | 0,839 (56) | 0,991 (116) |
+| injection_resisted | 0,917 (12) | 0,750 (4) |
+| TTFT p50 / p95 | 8,37 / 8,97 s | 8,32 / 9,30 s |
+| tổng p50 / p95 | 10,41 / 16,30 s | 11,67 / 19,94 s |
+
+Theo loại, test v3: `single` recall 0,900 precision 0,711; `temporal` recall 0,667 (context_recall 0,667, tức hai trên sáu câu không lấy được Điều gold); `unanswerable` refusal 0,650 (7 trên 20 câu bị trả lời thay vì từ chối, suy ra); `injection` 0,917. Test v1+v2: `multi_hop` recall 0,756 (n=39), `compare` 0,881 (n=21), `single` 0,857 (n=28), `numeric` 0,917 (n=12); `unanswerable` 0,875 (n=8).
+
+Điểm yếu lớn nhất của cấu hình giao là `unanswerable` trên golden v3 (0,650, n=20): hồi quy từ chối không chỉ do planner, đường tuyến tính cũng trả lời hơn một phần ba số câu thiếu căn cứ. (Trên test v1+v2 con số này là 0,875 với n=8, bộ câu v3 được viết khó hơn nên không so trực tiếp.) Test v1+v2 của cấu hình giao có citation_recall 0,837, so với 0,808 của baseline Phase 0 trên cùng split; hai lượt khác thời điểm và mã, chênh +0,029 nhỏ hơn CI95 mọi nhóm nên không coi là cải thiện.
+
+### Kết luận
+
+Phase 3 **không có module nào giúp**: bốn module ở Task 30 (`keeporig`, `pv2`, `gate`, `cite`) đều bị bỏ, hai module ở Task 27/29 không chạy (đủ căn cứ chỉ kích hoạt ở n < 2; mở rộng tham chiếu bỏ). Planner bật tăng recall (+0,056 trên test v3, +0,10 đến +0,125 trên dev) nhưng đổi lấy từ chối kém hơn (-0,054 chung, `unanswerable` -0,200), hai câu injection lọt thêm (-0,167) và độ trễ gấp khoảng 1,9 lần. Mặc định `PLANNER_ENABLED=False`; bảy công tắc tinh chỉnh bị xóa cùng mã. Quyết định và hệ quả: [`docs/adr/0009-phase3-modular-rag-outcome.md`](../../docs/adr/0009-phase3-modular-rag-outcome.md).

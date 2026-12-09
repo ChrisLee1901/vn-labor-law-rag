@@ -339,12 +339,12 @@ Có thể bỏ một lượt riêng khi hai lượt trước đã chứng tỏ m
 - Modify: `eval/results/ABLATION.md` (mục "Phase 3: từng module và tổ hợp"), `eval/results/answers_p3_*`, `compare_p3_*.md`
 - Test: bộ test backend đầy đủ
 
-- [ ] **Step 1 `[USER]`:** bật Kaggle và Docker; khởi động 3 câu trước mỗi lượt.
-- [ ] **Step 2:** chạy các lượt riêng, `--compare` với `R` và với `p3_off_a`; lập bảng module × chỉ số đích × chỉ số bảo vệ (theo loại câu) kèm CI95 và nhiễu.
-- [ ] **Step 3:** áp **quy tắc giữ module** (Global Constraints). Ghi quyết định từng module vào ABLATION.md.
-- [ ] **Step 4:** chạy `p3_combo`; nếu kém module tốt nhất một mình thì thu hẹp tổ hợp.
-- [ ] **Step 5:** xóa công tắc và code của module bị bỏ (kèm test của chúng); đặt mặc định cho module giữ; quyết định lại `PLANNER_ENABLED` theo dữ liệu (ghi rõ nếu mặc định đổi). Biến `PLANNER_ENABLED=0` trên Vercel là việc của người dùng.
-- [ ] **Step 6:** `cd backend && uv run pytest -q && uv run ruff check . && uv run pyright`; commit `chore(config): phase 3 defaults from dev ablation`.
+- [x] **Step 1 `[USER]`:** bật Kaggle và Docker; khởi động 3 câu trước mỗi lượt.
+- [x] **Step 2:** chạy các lượt riêng, `--compare` với `R` và với `p3_off_a`; lập bảng module × chỉ số đích × chỉ số bảo vệ (theo loại câu) kèm CI95 và nhiễu.
+- [x] **Step 3:** áp **quy tắc giữ module** (Global Constraints). Ghi quyết định từng module vào ABLATION.md.
+- [ ] **Step 4:** chạy `p3_combo`; nếu kém module tốt nhất một mình thì thu hẹp tổ hợp. (Không chạy: không module nào qua quy tắc giữ, xem ABLATION.md.)
+- [x] **Step 5:** xóa công tắc và code của module bị bỏ (kèm test của chúng); đặt mặc định cho module giữ; quyết định lại `PLANNER_ENABLED` theo dữ liệu (ghi rõ nếu mặc định đổi). Biến `PLANNER_ENABLED=0` trên Vercel là việc của người dùng.
+- [x] **Step 6:** `cd backend && uv run pytest -q && uv run ruff check . && uv run pyright`; commit `chore(config): phase 3 defaults from dev ablation`.
 
 ---
 
@@ -354,11 +354,11 @@ Có thể bỏ một lượt riêng khi hai lượt trước đã chứng tỏ m
 - Create: `eval/results/answers_p3_final_test3_<ngày>.json` (+ `.questions.jsonl`, không commit), `answers_p3_baseline_test3_<ngày>.json`, `answers_p3_final_test12_<ngày>.json` (test v1+v2, ghi nhãn "đã xem"), `compare_p3_final_test3.md`
 - Modify: `eval/results/ABLATION.md` ("Phase 3: test"), `docs/adr/0009-*.md` (quyết định và hệ quả), `docs/architecture.md`, `README.md`, `README.vi.md`, `docs/PROGRESS.md`, `frontend/src/components/about/eval-results.tsx` (+ test), plan này (tick)
 
-- [ ] **Step 1 `[USER]`:** bật Kaggle, Docker, khởi động 3 câu.
-- [ ] **Step 2:** **một lần** mỗi lượt, `--split test`: (a) cấu hình cuối trên v1+v2+v3; (b) baseline (`PLANNER_ENABLED=0`) trên v3 (baseline chưa bao giờ được chỉnh, nên chạy sau cũng công bằng). Dùng `--resume` khi bị ngắt. Không chạy lại vì kết quả xấu.
-- [ ] **Step 3:** `--compare` baseline với cấu hình cuối. Chấm theo bảng tiêu chí §5.4 (7 hàng) cho **test v3** là kết quả giữ kín; số của test v1+v2 ghi riêng với nhãn "đã xem".
-- [ ] **Step 4:** viết ABLATION.md, ADR 0009, README (EN/VI khớp số), trang giới thiệu (bảng tĩnh khớp ABLATION), `PROGRESS.md`. Mọi số có file JSON; mọi số suy ra có nhãn. Kết quả không đạt vẫn ghi đầy đủ.
-- [ ] **Step 5:** `cd backend && uv run pytest -q && uv run ruff check . && uv run pyright`; `cd frontend && pnpm lint && pnpm typecheck && pnpm test && pnpm build`; dán output.
+- [x] **Step 1 `[USER]`:** bật Kaggle, Docker, khởi động 3 câu.
+- [x] **Step 2:** **một lần** mỗi lượt, `--split test`: (a) cấu hình cuối trên v1+v2+v3; (b) baseline (`PLANNER_ENABLED=0`) trên v3 (baseline chưa bao giờ được chỉnh, nên chạy sau cũng công bằng). Dùng `--resume` khi bị ngắt. Không chạy lại vì kết quả xấu.
+- [x] **Step 3:** `--compare` baseline với cấu hình cuối. Chấm theo bảng tiêu chí §5.4 (7 hàng) cho **test v3** là kết quả giữ kín; số của test v1+v2 ghi riêng với nhãn "đã xem".
+- [x] **Step 4:** viết ABLATION.md, ADR 0009, README (EN/VI khớp số), trang giới thiệu (bảng tĩnh khớp ABLATION), `PROGRESS.md`. Mọi số có file JSON; mọi số suy ra có nhãn. Kết quả không đạt vẫn ghi đầy đủ.
+- [x] **Step 5:** `cd backend && uv run pytest -q && uv run ruff check . && uv run pyright`; `cd frontend && pnpm lint && pnpm typecheck && pnpm test && pnpm build`; dán output.
 - [ ] **Step 6 `[USER]`:** hỏi người dùng có push và mở PR không. Nếu có: `git push -u origin feat/modular-rag-phase3`, `gh pr create`, theo dõi `ci-ok`. Không tự merge trừ khi người dùng yêu cầu rõ.
 - [ ] **Step 7:** dọn thư mục làm việc subagent; tắt Kaggle và Docker `rag-pg`.
 

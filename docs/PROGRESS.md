@@ -94,3 +94,10 @@ Production đã chạy: https://vn-labor-law-rag.vercel.app (`/api/health` trả
 - Test cuối (chạy một lần, n=120, 0 lỗi): **tiêu chí nhận không đạt, 2/7 hàng**. multi_hop + compare Δ +0,067 (CI95 [-0,008, +0,150], cần >= +0,15); single citation_recall 0,893 xuống 0,714; refusal_accuracy 0,991 xuống 0,948 (unanswerable 0,875 xuống 0,250, n=8); injection 0,75 xuống 0,50 (n=4); TTFT p50 single +8,8 s (giới hạn +6 s). Chỉ numeric và TTFT p95 (17,96 s) đạt. Chi tiết, lịch sử chạy (gián đoạn RAM, sự cố gateway, `--resume`) ở `eval/results/ABLATION.md`; quyết định ở `docs/adr/0008-modular-rag-bounded-corrective-loop.md`.
 - Khuyến nghị hiện tại: production chạy với `PLANNER_ENABLED=0` (đã đặt trên Vercel); pipeline modular là thử nghiệm tự chọn bật. Mặc định trong mã đã đổi thành `PLANNER_ENABLED=False` ở Task 30d, theo ablation dev; các nút tinh chỉnh planner/cổng/sufficiency/cite-infer/prompt đã xóa.
 - Đã cập nhật: ADR 0008, `docs/architecture.md`, sơ đồ và bảng kết quả trên trang Giới thiệu, README EN và VI.
+
+## Cập nhật 2026-12-09 (Phase 3 Modular RAG, kết thúc)
+
+- Ablation dev tách nguyên nhân và bốn module (`keeporig`, `pv2`, `gate`, `cite`) đều bị bỏ theo quy tắc giữ đặt trước; nhiễu của đường planner bật đã đo (chạy lặp). Bảy công tắc tinh chỉnh đã xóa; `PLANNER_ENABLED=False` mặc định.
+- Test v3 giữ kín (một lần mỗi cấu hình, n=68), planner bật so với tắt: 3 hàng §5.4 đạt, 3 không đạt (refusal 0,839 xuống 0,786, `unanswerable` 0,650 xuống 0,450; injection 0,917 xuống 0,750; TTFT p50 single +7,3 s), 1 không đo được (v3 không có multi_hop/compare). Recall +0,056 (CI95 [-0,056, +0,167]) trong nhiễu.
+- Cấu hình giao (planner tắt): test v3 citation_recall 0,861, refusal 0,839; test v1+v2 (đã xem, không giữ kín, n=120) citation_recall 0,837, refusal 0,991.
+- Điểm yếu còn mở: câu thiếu căn cứ (`unanswerable` v3 0,650, n=20). Chi tiết `eval/results/ABLATION.md` ("Phase 3: test"), quyết định `docs/adr/0009-phase3-modular-rag-outcome.md`. Việc người dùng còn lại: push, mở PR, tắt Kaggle và Docker.

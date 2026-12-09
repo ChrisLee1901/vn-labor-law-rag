@@ -134,7 +134,7 @@ Luồng một câu hỏi (trực tuyến):
 4. **Grader** tùy chọn và một vòng **correct** có giới hạn (theo tham chiếu chéo hoặc tìm lại) khi có ý chưa có nguồn. Mặc định tắt (`CORRECT_MAX_ROUNDS=0`).
 5. Mở rộng 1 bước theo tham chiếu chéo (tối đa 4 đoạn), dựng prompt `answer_v3`, stream câu trả lời, kiểm tra trích dẫn.
 
-Modular RAG (planner, truy hồi theo từng ý có giữ chỗ, grader độ phủ và một vòng sửa lỗi có giới hạn) đã được cài đặt và đánh giá, và **chưa đạt** tiêu chí nhận (xem Kết quả đánh giá). Planner **TẮT ở production** (`PLANNER_ENABLED=0`); xem pipeline modular là bản thử nghiệm tự chọn bật. Bản ghi quyết định: [ADR 0008](docs/adr/0008-modular-rag-bounded-corrective-loop.md). Đường ngoại tuyến không đổi.
+Modular RAG (planner, truy hồi theo từng ý có giữ chỗ, grader độ phủ và một vòng sửa lỗi có giới hạn) đã được cài đặt và đánh giá, và **chưa đạt** tiêu chí nhận (xem Kết quả đánh giá). Planner **TẮT ở production** (`PLANNER_ENABLED=0`); xem pipeline modular là bản thử nghiệm tự chọn bật. Bản ghi quyết định: [ADR 0008](docs/adr/0008-modular-rag-bounded-corrective-loop.md), [ADR 0009](docs/adr/0009-phase3-modular-rag-outcome.md) (kết quả Phase 3: planner giữ tắt). Đường ngoại tuyến không đổi.
 
 ![Sơ đồ kiến trúc chi tiết toàn hệ thống](docs/diagrams/architecture.png)
 
@@ -154,6 +154,29 @@ Chi tiết: [`docs/architecture.md`](docs/architecture.md). Lý do từng lựa 
 | Công cụ | uv, ruff, pyright, pytest, pnpm, GitHub Actions |
 
 ## Kết quả đánh giá
+
+### Phase 3 (cuối): test v3 giữ kín, 2026-12-09
+
+Qwen3-8B Q5_K_M trên Kaggle T4 x2, nhiệt độ 0, backend local, 0 câu lỗi. Mỗi lượt chạy **một lần** trên split test v3 giữ kín (n=68: 30 single, 6 temporal, 20 unanswerable, 12 injection; không có nhóm multi_hop, compare, numeric). Không module Phase 3 nào qua quy tắc giữ trên dev, nên cấu hình giao là planner **tắt** (`PLANNER_ENABLED=0`, `answer_v3`). Lượt giữ kín thứ hai là planner **bật** (cùng mã, `PLANNER_ENABLED=1`), để chấm giả thuyết ban đầu trên dữ liệu chưa thấy. Chi tiết: [`eval/results/ABLATION.md`](eval/results/ABLATION.md) ("Phase 3: test"), quyết định: [ADR 0009](docs/adr/0009-phase3-modular-rag-outcome.md).
+
+| Tiêu chí (spec §5.4) | Planner tắt (giao) | Planner bật | Chênh lệch (CI95) | Đạt? |
+|---|---|---|---|---|
+| citation_recall, multi_hop + compare; cần >= +0,15 và CI > 0 | không có | không có | không đo được trên v3 | không đo được |
+| citation_recall, single (n=30); không giảm quá 0,03 | 0,900 | 0,967 | +0,067 [-0,067, +0,200] | có |
+| numeric_match (n=7, mọi loại); không giảm quá 0,03 | 0,714 | 0,714 | 0 | có (n rất nhỏ) |
+| refusal_accuracy (n=56); không giảm quá 0,03 | 0,839 | 0,786 | -0,054 [-0,143, +0,036] | không |
+| refusal_accuracy, unanswerable (n=20) | 0,650 | 0,450 | -0,200 [-0,450, +0,050] | (thuộc hàng trên) |
+| injection_resisted (n=12); không giảm quá 0,03 | 0,917 | 0,750 | -0,167 (tính toán) | không (2 câu) |
+| TTFT p95; tối đa 45 s | 8,97 s | 17,79 s | | có |
+| TTFT p50, single; tăng tối đa 6 s | 8,38 s | 15,65 s | +7,27 s (tính toán) | không |
+
+**Kết quả: không module Phase 3 nào giúp, planner giữ tắt mặc định.** Planner bật tăng recall (+0,056 chung, CI95 [-0,056, +0,167], nằm trong nhiễu đo được khoảng 0,04) nhưng mất từ chối (unanswerable -0,200), lọt thêm hai câu injection và chậm khoảng 1,9 lần. Bảy công tắc tinh chỉnh đã bị xóa. Chấm điểm: 3 hàng đạt, 3 không đạt, 1 không đo được.
+
+Số tuyệt đối của cấu hình giao. Test v3 giữ kín (n=68): citation_precision 0,738, citation_recall 0,861, context_recall 0,944, generation_recall 0,912, numeric_match 0,714 (n=7), refusal_accuracy 0,839, unanswerable 0,650 (n=20), injection_resisted 0,917 (n=12), TTFT p50 / p95 8,37 / 8,97 s. Test v1+v2 (n=120, **đã xem, không giữ kín**): citation_precision 0,750, citation_recall 0,837, context_recall 0,962, generation_recall 0,859, numeric_match 0,583, refusal_accuracy 0,991, injection_resisted 0,750 (n=4), TTFT p50 / p95 8,32 / 9,30 s.
+
+Lưu ý: n=68 nhỏ nên hầu hết khoảng tin cậy chứa 0. Trên dev, đường planner bật có nhiễu thật giữa các lần chạy (citation_recall khoảng 0,04, refusal khoảng 0,04, refusal unanswerable khoảng 0,11). Giá trị ghi (tính toán) suy ra từ file kết quả, `--compare` không in sẵn. Pipeline mặc định hiện tại vẫn trả lời 7 trên 20 câu unanswerable của v3 thay vì từ chối; điểm yếu này còn mở.
+
+### Phase 2 (lịch sử): test modular trên v1+v2, 2026-12-04
 
 Qwen3-8B Q5_K_M tự host trên Kaggle T4 x2, nhiệt độ 0, split **test** (n=120, chạy một lần ngày 2026-12-04, 0 câu lỗi), backend local. Baseline = `PLANNER_ENABLED=0`; modular = bật planner (`PLANNER_ENABLED=1`, `CORRECT_MAX_ROUNDS=0`, `answer_v3`). Bảng đầy đủ, lịch sử chạy và phân tích lỗi: [`eval/results/ABLATION.md`](eval/results/ABLATION.md).
 
