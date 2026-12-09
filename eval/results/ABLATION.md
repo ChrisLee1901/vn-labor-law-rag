@@ -363,3 +363,18 @@ Không cấu hình planner-bật nào thắng `off_a` ở mọi chỉ số: cấ
 
 - **Nhiễu của đường planner bật chưa biết.** `off_a` = `off_b` gần như tuyệt đối, còn planner bật đổi câu trả lời ở 79/116 câu giữa `R` và `cite` (module này chỉ thêm thẻ ở 9 câu). Trong 7 câu đổi trạng thái từ chối giữa `R` và `cite`, 5 câu `refused` thành `không từ chối`, và `cite` không có cơ chế nào làm việc đó. Vì vậy mức giảm refusal của `cite` (và một phần của keeporig, cùng 0,357) có thể là biến thiên giữa các lần chạy, và `R` có thể may mắn ở `unanswerable` (0,500). Verdict vẫn theo quy tắc đặt trước (DROP), nhưng muốn kết luận chặt cần chạy lặp `R`.
 - Không tính hiệu chỉnh so sánh nhiều chỉ số (đã ghi ở `compare_markdown`).
+
+### Phase 3 — nhiễu của đường planner bật (R lặp lại, 2026-12-09)
+
+`p3_on_v3_b` = chạy lại đúng cấu hình `p3_on_v3` (R). Khác với đường planner tắt (off_a = off_b, nhiễu 0), đường planner bật có nhiễu thật (so R với R_b, `compare_p3_on_v3_on_v3_b.md`):
+
+| chỉ số | R | R_b | Δ | CI95 |
+|---|---|---|---|---|
+| citation_recall (all) | 0.868 | 0.829 | −0.039 | [−0.086, 0.000] |
+| citation_recall (single) | 0.882 | 0.882 | 0.000 | [0, 0] |
+| refusal_correct (all) | 0.868 | 0.830 | −0.038 | [−0.075, −0.009] |
+| refusal_correct (unanswerable) | 0.500 | 0.393 | −0.107 | [−0.214, 0.000] |
+| numeric_match (all) | 0.643 | 0.714 | +0.071 | [0.000, +0.214] |
+
+Kiểm lại 4 kết luận bỏ với nhiễu này: không module nào có chỉ số đích tăng vượt nhiễu cùng lúc giữ được chỉ số bảo vệ, nên cả 4 vẫn **bỏ**. Riêng `keeporig` và `cite`, mức giảm refusal (−0.047, −0.057) nằm trong nhiễu (≈0.04), nên đó là "không thấy lợi", không phải "chứng minh có hại". `pv2` giảm citation_recall nhóm single −0.176 vượt nhiễu của nhóm này (0), nên vẫn là tác hại thật.
+Planner bật so với tắt: citation_recall +0.1 (vượt nhiễu), nhưng refusal nhóm unanswerable giảm 0.29 (vượt nhiễu 0.11) và độ trễ gấp đôi; refusal_accuracy là chỉ số bảo vệ nên planner bật không qua luật giữ.
