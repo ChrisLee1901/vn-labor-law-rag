@@ -58,24 +58,24 @@
 
 /* Mực + giấy. Một điểm nhấn ấm (--cite) chỉ dành cho trích dẫn pháp lý. Xem docs/design-system.md. */
 :root {
-  --background: oklch(0.985 0.004 85);
-  --foreground: oklch(0.22 0.03 255);
+  --background: oklch(0.982 0.012 85);
+  --foreground: oklch(0.22 0.03 55);
   --card: oklch(0.995 0.003 85);
-  --card-foreground: oklch(0.22 0.03 255);
+  --card-foreground: oklch(0.22 0.03 55);
   --popover: oklch(0.995 0.003 85);
-  --popover-foreground: oklch(0.22 0.03 255);
-  --primary: oklch(0.3 0.06 255);
+  --popover-foreground: oklch(0.22 0.03 55);
+  --primary: oklch(0.34 0.065 55);
   --primary-foreground: oklch(0.985 0.004 85);
   --secondary: oklch(0.955 0.006 85);
-  --secondary-foreground: oklch(0.26 0.04 255);
+  --secondary-foreground: oklch(0.26 0.04 55);
   --muted: oklch(0.955 0.006 85);
-  --muted-foreground: oklch(0.46 0.02 255);
+  --muted-foreground: oklch(0.46 0.02 55);
   --accent: oklch(0.94 0.01 85);
-  --accent-foreground: oklch(0.22 0.03 255);
+  --accent-foreground: oklch(0.22 0.03 55);
   --destructive: oklch(0.5 0.19 27);
   --border: oklch(0.89 0.008 85);
-  --input: oklch(0.62 0.015 255);
-  --ring: oklch(0.5 0.1 255);
+  --input: oklch(0.62 0.02 55);
+  --ring: oklch(0.52 0.09 190);
   --cite: oklch(0.93 0.07 85);
   --cite-foreground: oklch(0.36 0.08 65);
   --cite-border: oklch(0.8 0.1 80);
@@ -85,7 +85,7 @@
   --status-offline-foreground: oklch(0.4 0.02 255);
   --status-down: oklch(0.94 0.04 25);
   --status-down-foreground: oklch(0.44 0.15 27);
-  --chart-1: oklch(0.3 0.06 255);
+  --chart-1: oklch(0.34 0.065 55);
   --chart-2: oklch(0.5 0.08 255);
   --chart-3: oklch(0.65 0.1 75);
   --chart-4: oklch(0.7 0.02 255);
@@ -93,21 +93,15 @@
   --radius: 0.375rem;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --owl-body: oklch(0.34 0.07 255);
-  --owl-wing: oklch(0.27 0.06 255);
-  --owl-belly: oklch(0.93 0.025 85);
-  --owl-eye: oklch(0.99 0.004 85);
-  --owl-ink: oklch(0.2 0.03 255);
-  --owl-beak: oklch(0.78 0.14 75);
   --measure: 68ch;
   --sidebar: oklch(0.97 0.005 85);
-  --sidebar-foreground: oklch(0.22 0.03 255);
-  --sidebar-primary: oklch(0.3 0.06 255);
+  --sidebar-foreground: oklch(0.22 0.03 55);
+  --sidebar-primary: oklch(0.34 0.065 55);
   --sidebar-primary-foreground: oklch(0.985 0.004 85);
   --sidebar-accent: oklch(0.94 0.01 85);
-  --sidebar-accent-foreground: oklch(0.22 0.03 255);
+  --sidebar-accent-foreground: oklch(0.22 0.03 55);
   --sidebar-border: oklch(0.89 0.008 85);
-  --sidebar-ring: oklch(0.5 0.1 255);
+  --sidebar-ring: oklch(0.52 0.09 190);
 }
 
 .dark {
@@ -139,9 +133,6 @@
   --status-down: oklch(0.32 0.08 25);
   --status-down-foreground: oklch(0.88 0.08 25);
   --chart-1: oklch(0.92 0.012 85);
-  --owl-body: oklch(0.5 0.08 255);
-  --owl-wing: oklch(0.42 0.07 255);
-  --owl-belly: oklch(0.88 0.025 85);
   --chart-2: oklch(0.75 0.06 255);
   --chart-3: oklch(0.78 0.1 80);
   --chart-4: oklch(0.55 0.03 255);
@@ -189,39 +180,22 @@
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: none; }
 }
-@keyframes owl-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2.5px); } }
-@keyframes owl-blink { 0%, 91%, 100% { transform: scaleY(0); } 93%, 96% { transform: scaleY(1); } }
-@keyframes owl-look { 0%, 100% { transform: translateX(-2px); } 50% { transform: translateX(2px); } }
-@keyframes owl-hop { 0% { transform: translateY(0); } 35% { transform: translateY(-6px); } 70% { transform: translateY(0); } 85% { transform: translateY(-2px); } 100% { transform: translateY(0); } }
-@keyframes owl-shake { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-7deg); } 50% { transform: rotate(6deg); } 80% { transform: rotate(-3deg); } }
-@keyframes owl-z { 0% { opacity: 0; transform: translate(0, 4px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(5px, -9px); } }
 @keyframes owl-dot { 0%, 80%, 100% { opacity: 0.25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
-@keyframes wiggle { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-8deg); } 75% { transform: rotate(8deg); } }
 
 .reveal { animation: reveal 0.5s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 70ms); }
 .page-in { animation: reveal 0.35s var(--ease-out) both; }
 
-/* Cú mèo (components/mascot/owl.tsx). Màu lấy từ token --owl-*; đổi trạng thái qua data-state. */
-.owl { overflow: visible; }
-.owl .owl-all, .owl .owl-lid, .owl .owl-pupils, .owl .owl-z, .owl .owl-dots circle { transform-box: fill-box; transform-origin: center; }
-.owl .owl-lid { transform: scaleY(0); transform-origin: 50% 0; }
-.owl .owl-happy-eyes, .owl .owl-dots, .owl .owl-z { opacity: 0; }
-.owl[data-state="idle"] .owl-all, .owl[data-state="happy"] .owl-all { transform-origin: 50% 100%; }
-.owl[data-state="idle"] .owl-all { animation: owl-float 3.8s ease-in-out infinite; }
-.owl[data-state="idle"] .owl-lid, .owl[data-state="thinking"] .owl-lid { animation: owl-blink 5.5s infinite; }
-.owl[data-state="thinking"] .owl-pupils { animation: owl-look 1.6s ease-in-out infinite; }
-.owl[data-state="thinking"] .owl-dots { opacity: 1; }
-.owl[data-state="thinking"] .owl-dots circle { animation: owl-dot 1.2s ease-in-out infinite; }
-.owl[data-state="thinking"] .owl-dots circle:nth-child(2) { animation-delay: 0.15s; }
-.owl[data-state="thinking"] .owl-dots circle:nth-child(3) { animation-delay: 0.3s; }
-.owl[data-state="happy"] .owl-all { animation: owl-hop 0.7s var(--ease-out) 1; }
-.owl[data-state="happy"] .owl-happy-eyes { opacity: 1; }
-.owl[data-state="happy"] .owl-eyes { opacity: 0; }
-.owl[data-state="sleepy"] .owl-lid { transform: scaleY(1); }
-.owl[data-state="sleepy"] .owl-z { animation: owl-z 3s ease-out infinite; }
-.owl[data-state="sleepy"] .owl-z:nth-of-type(2) { animation-delay: 1.5s; }
-.owl[data-state="refuse"] .owl-all { transform-origin: 50% 90%; animation: owl-shake 0.7s ease-in-out 2; }
-.group:hover .owl[data-state="idle"] .owl-all { animation: wiggle 0.5s var(--ease-out) 1; }
+/* Cú (components/mascot/cu.tsx). Chuyển động của từng tư thế nằm trong chính file SVG. */
+.cu-mascot { display: inline-block; user-select: none; }
+@keyframes cu-enter { 0% { transform: translateY(26px) scale(0.85); opacity: 0; } 60% { transform: translateY(-5px) scale(1.03); opacity: 1; } 100% { transform: none; } }
+@keyframes cu-hop { 0% { transform: none; } 30% { transform: translateY(-14px) rotate(-5deg); } 55% { transform: translateY(0) rotate(3deg); } 75% { transform: translateY(-4px); } 100% { transform: none; } }
+@keyframes tip-in { from { opacity: 0; transform: translateY(6px) scale(0.97); } to { opacity: 1; transform: none; } }
+.cu-enter { animation: cu-enter 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.cu-hop { animation: cu-hop 0.6s var(--ease-out) 1; }
+.cu-tip { transform-origin: 0 100%; animation: tip-in 0.35s var(--ease-out) both; }
+.cu-poke { cursor: pointer; transition: transform 0.2s var(--ease-out); }
+.cu-poke:hover { transform: rotate(-3deg) scale(1.04); }
+.cu-poke:active { transform: scale(0.96); }
 
 .thinking-dots span { display: inline-block; width: 0.3rem; height: 0.3rem; margin-inline: 0.1rem; border-radius: 9999px; background: currentColor; animation: owl-dot 1.2s ease-in-out infinite; }
 .thinking-dots span:nth-child(2) { animation-delay: 0.15s; }
@@ -235,6 +209,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .reveal, .page-in, .reveal-scroll, .owl *, .thinking-dots span { animation: none !important; }
-  .owl[data-state="thinking"] .owl-dots, .owl[data-state="sleepy"] .owl-z { opacity: 1; }
+  .reveal, .page-in, .reveal-scroll, .cu-enter, .cu-hop, .cu-tip, .thinking-dots span { animation: none !important; }
+  .cu-poke { transition: none; }
 }

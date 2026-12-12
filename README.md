@@ -1,6 +1,9 @@
 <div align="center">
 
-<img src="frontend/src/app/icon.svg" alt="Owl mascot logo" width="96" height="96" />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/mascot/banner-dark-en.svg">
+  <img alt="Labor Law Assistant" src="assets/mascot/banner-light-en.svg" width="100%">
+</picture>
 
 # Vietnamese Labor Law Assistant
 

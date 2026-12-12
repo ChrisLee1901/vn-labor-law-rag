@@ -1,6 +1,9 @@
 <div align="center">
 
-<img src="frontend/src/app/icon.svg" alt="Logo cú mèo" width="96" height="96" />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/mascot/banner-dark-vi.svg">
+  <img alt="Trợ lý Pháp luật Lao động" src="assets/mascot/banner-light-vi.svg" width="100%">
+</picture>
 
 # Trợ lý Pháp luật Lao động
 

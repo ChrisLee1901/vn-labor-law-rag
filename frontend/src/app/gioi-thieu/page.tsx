@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Owl } from "@/components/mascot/owl";
+import { Cu } from "@/components/mascot/cu";
 import { ArchitectureDiagram } from "@/components/about/architecture-diagram";
 import { EvalResults } from "@/components/about/eval-results";
 import evalJson from "@/content/eval.json";
@@ -39,7 +39,7 @@ export default function AboutPage() {
             Trợ lý trả lời câu hỏi về pháp luật lao động, bảo hiểm xã hội và bảo hiểm thất nghiệp Việt Nam, mỗi câu trả lời dẫn tới Điều, Khoản cụ thể.
           </p>
         </div>
-        <Owl size={104} className="hidden sm:block" />
+        <Cu pose="idle" size={120} className="hidden sm:block" />
       </header>
 
       <Section title="Mục tiêu">

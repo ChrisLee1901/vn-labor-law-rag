@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Owl } from "@/components/mascot/owl";
+import { Cu } from "@/components/mascot/cu";
 import { DocsError } from "@/components/docs/docs-error";
 import { EffectivenessBadge } from "@/components/effectiveness-badge";
 import type { DocSummary } from "@/lib/api-types";
@@ -61,7 +61,7 @@ export default async function DocsPage() {
             Các văn bản trợ lý dùng làm căn cứ. Đang hiệu lực xếp trước, trong mỗi nhóm văn bản mới nhất xếp trước.
           </p>
         </div>
-        <Owl size={88} className="hidden sm:block" />
+        <Cu pose="idle" size={96} className="hidden sm:block" />
       </header>
       {docs?.length === 0 ? (
         <p className="text-muted-foreground">Chưa có văn bản nào.</p>

@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
 import { Message, MessageContent } from "@/components/ui/message";
-import { Owl, type OwlState } from "@/components/mascot/owl";
+import { Cu, CuWaiting, type CuPose } from "@/components/mascot/cu";
 import { ThinkingDots } from "@/components/mascot/thinking-dots";
 import { messageInfo, type ChatMessage } from "@/lib/chat-types";
 import { AnswerMarkdown } from "./markdown";
@@ -57,11 +57,11 @@ export function AssistantMessage({ message, pending, activeSourceId, onSelectSou
     }
   }
 
-  const owl: OwlState = pending ? "thinking" : status?.mode === "offline" ? "sleepy" : status?.mode === "refused" ? "refuse" : "idle";
+  const pose: CuPose = pending ? "search" : status?.mode === "offline" ? "sleep" : status?.mode === "refused" ? "unsure" : "static";
 
   return (
     <Message className="reveal gap-3">
-      <Owl state={owl} size={32} className="mt-1" />
+      <Cu key={pose} pose={pose} size={40} decorative enter={pose !== "static"} className="mt-1" />
       <MessageContent className="gap-3">
         {status?.mode === "offline" && (
           <Banner icon={<WifiOff className="size-4" />}>Mô hình đang tắt — đang hiển thị điều luật liên quan</Banner>
@@ -76,9 +76,10 @@ export function AssistantMessage({ message, pending, activeSourceId, onSelectSou
         >
           {text ? <AnswerMarkdown text={text} /> : null}
         </CitationContext.Provider>
-        {pending && (
+        {pending && !text && <CuWaiting label="Đang tìm điều luật liên quan…" />}
+        {pending && text && (
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            {text ? "Đang trả lời…" : "Đang tìm điều luật liên quan…"} <ThinkingDots />
+            Đang trả lời… <ThinkingDots />
           </p>
         )}
         {!pending && warning && (

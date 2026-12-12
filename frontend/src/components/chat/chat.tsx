@@ -5,8 +5,7 @@ import { Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Owl } from "@/components/mascot/owl";
-import { ThinkingDots } from "@/components/mascot/thinking-dots";
+import { Cu, CuWaiting } from "@/components/mascot/cu";
 import { loadChats, saveChat, newChatId, type StoredChat } from "@/lib/chat-storage";
 import { CHAT_API, STALL_ERROR, createChatTransport, friendlyError } from "@/lib/chat-transport";
 import { messageInfo, userText, type ChatMessage } from "@/lib/chat-types";
@@ -153,7 +152,7 @@ function ChatSession({ id, initialMessages, onOpen, onNew }: SessionProps) {
         <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
           {empty ? (
             <div className="flex items-center gap-4 sm:gap-6">
-              <Owl size={104} className="reveal hidden sm:block" />
+              <Cu pose="hello" size={168} enter className="hidden sm:block" />
               <div className="reveal space-y-2" style={{ "--i": 1 } as React.CSSProperties}>
                 <h1 className="text-2xl font-semibold sm:text-3xl">Hỏi đáp pháp luật lao động</h1>
                 <p className="max-w-(--measure) text-muted-foreground">
@@ -202,9 +201,7 @@ function ChatSession({ id, initialMessages, onOpen, onNew }: SessionProps) {
               ),
             )}
             {busy && last?.role === "user" && (
-              <p className="reveal flex items-center gap-2 text-sm text-muted-foreground">
-                <Owl state="thinking" size={40} /> Đang tìm điều luật liên quan… <ThinkingDots />
-              </p>
+              <CuWaiting label="Đang tìm điều luật liên quan…" />
             )}
             {(error || stalled) && !busy && (
               <div role="alert" className="flex max-w-(--measure) flex-wrap items-center gap-3 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
