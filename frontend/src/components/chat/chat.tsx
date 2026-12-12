@@ -5,7 +5,8 @@ import { Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Cu, CuWaiting } from "@/components/mascot/cu";
+import { PageHero } from "@/components/page-hero";
+import { CuWaiting } from "@/components/mascot/cu";
 import { loadChats, saveChat, newChatId, type StoredChat } from "@/lib/chat-storage";
 import { CHAT_API, STALL_ERROR, createChatTransport, friendlyError } from "@/lib/chat-transport";
 import { messageInfo, userText, type ChatMessage } from "@/lib/chat-types";
@@ -151,14 +152,10 @@ function ChatSession({ id, initialMessages, onOpen, onNew }: SessionProps) {
       <div className="flex min-w-0 flex-col">
         <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
           {empty ? (
-            <div className="flex items-center gap-4 sm:gap-6">
-              <Cu pose="hello" size={168} enter className="hidden sm:block" />
-              <div className="reveal space-y-2" style={{ "--i": 1 } as React.CSSProperties}>
-                <h1 className="text-2xl font-semibold sm:text-3xl">Hỏi đáp pháp luật lao động</h1>
-                <p className="max-w-(--measure) text-muted-foreground">
-                  Đặt câu hỏi về hợp đồng, tiền lương, thời giờ làm việc, kỷ luật và bảo hiểm xã hội. Mỗi câu trả lời dẫn tới điều luật cụ thể để bạn đối chiếu.
-                </p>
-              </div>
+            <div className="w-full">
+              <PageHero pose="hello" eyebrow="Trợ lý pháp luật" title="Hỏi đáp pháp luật lao động">
+                Đặt câu hỏi về hợp đồng, tiền lương, thời giờ làm việc, kỷ luật và bảo hiểm xã hội. Mỗi câu trả lời dẫn tới điều luật cụ thể để bạn đối chiếu.
+              </PageHero>
             </div>
           ) : (
             <h1 className="sr-only">Hỏi đáp pháp luật lao động</h1>

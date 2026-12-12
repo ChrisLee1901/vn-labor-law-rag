@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Cu } from "@/components/mascot/cu";
+import { PageHero } from "@/components/page-hero";
 import { ArchitectureDiagram } from "@/components/about/architecture-diagram";
 import { EvalResults } from "@/components/about/eval-results";
 import evalJson from "@/content/eval.json";
@@ -32,15 +32,9 @@ export default function AboutPage() {
   const repoUrl = process.env.NEXT_PUBLIC_REPO_URL;
   return (
     <div className="space-y-10">
-      <header className="flex items-center justify-between gap-4">
-        <div className="space-y-2">
-          <h1 className="text-2xl sm:text-3xl">Giới thiệu</h1>
-          <p className={cn(prose, "text-muted-foreground")}>
-            Trợ lý trả lời câu hỏi về pháp luật lao động, bảo hiểm xã hội và bảo hiểm thất nghiệp Việt Nam, mỗi câu trả lời dẫn tới Điều, Khoản cụ thể.
-          </p>
-        </div>
-        <Cu pose="idle" size={120} className="hidden sm:block" />
-      </header>
+      <PageHero pose="cite" eyebrow="Về dự án" title="Giới thiệu" size={152}>
+        <p>Trợ lý trả lời câu hỏi về pháp luật lao động, bảo hiểm xã hội và bảo hiểm thất nghiệp Việt Nam, mỗi câu trả lời dẫn tới Điều, Khoản cụ thể.</p>
+      </PageHero>
 
       <Section title="Mục tiêu">
         <p className={prose}>

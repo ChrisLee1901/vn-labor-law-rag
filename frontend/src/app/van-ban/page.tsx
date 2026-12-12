@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Cu } from "@/components/mascot/cu";
+import { PageHero } from "@/components/page-hero";
 import { DocsError } from "@/components/docs/docs-error";
 import { EffectivenessBadge } from "@/components/effectiveness-badge";
 import type { DocSummary } from "@/lib/api-types";
@@ -54,15 +54,9 @@ export default async function DocsPage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex items-center justify-between gap-4">
-        <div className="space-y-2">
-          <h1 className="text-2xl sm:text-3xl">Văn bản pháp luật</h1>
-          <p className="max-w-[var(--measure)] text-muted-foreground">
-            Các văn bản trợ lý dùng làm căn cứ. Đang hiệu lực xếp trước, trong mỗi nhóm văn bản mới nhất xếp trước.
-          </p>
-        </div>
-        <Cu pose="idle" size={96} className="hidden sm:block" />
-      </header>
+      <PageHero pose="idle" eyebrow="Kho căn cứ" title="Văn bản pháp luật" size={144}>
+        <p>Các văn bản trợ lý dùng làm căn cứ. Đang hiệu lực xếp trước, trong mỗi nhóm văn bản mới nhất xếp trước.</p>
+      </PageHero>
       {docs?.length === 0 ? (
         <p className="text-muted-foreground">Chưa có văn bản nào.</p>
       ) : docs ? (

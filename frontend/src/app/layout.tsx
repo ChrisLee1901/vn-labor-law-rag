@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Be_Vietnam_Pro } from "next/font/google";
+import { Source_Serif_4 } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import "./globals.css";
 import { SiteFooter } from "@/components/site-footer";
@@ -12,6 +13,13 @@ const beVietnamPro = Be_Vietnam_Pro({
   subsets: ["vietnamese", "latin"],
   weight: ["400", "500", "600", "700"],
   variable: "--font-be-vietnam",
+  display: "swap",
+});
+
+const serif = Source_Serif_4({
+  subsets: ["vietnamese", "latin"],
+  weight: ["600", "700"],
+  variable: "--font-serif-vi",
   display: "swap",
 });
 
@@ -29,7 +37,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="vi" suppressHydrationWarning className={cn("h-full antialiased", beVietnamPro.variable)}>
+    <html lang="vi" suppressHydrationWarning className={cn("h-full antialiased", beVietnamPro.variable, serif.variable)}>
       <body className="flex min-h-full flex-col">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <TooltipProvider>

@@ -8,7 +8,7 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-be-vietnam), ui-sans-serif, system-ui, "Segoe UI", sans-serif;
-  --font-heading: var(--font-sans);
+  --font-heading: var(--font-serif-vi), ui-serif, Georgia, serif;
   --color-cite: var(--cite);
   --color-cite-foreground: var(--cite-foreground);
   --color-cite-border: var(--cite-border);
@@ -105,7 +105,7 @@
 }
 
 .dark {
-  --background: oklch(0.19 0.02 255);
+  --background: oklch(0.19 0.03 265);
   --foreground: oklch(0.94 0.008 85);
   --card: oklch(0.23 0.022 255);
   --card-foreground: oklch(0.94 0.008 85);
@@ -162,6 +162,9 @@
     overflow-x: clip;
     line-height: 1.65;
   }
+  h1, h2 {
+    font-family: var(--font-heading);
+  }
   h1, h2, h3 {
     @apply font-semibold tracking-tight text-balance;
     line-height: 1.25;
@@ -212,3 +215,31 @@
   .reveal, .page-in, .reveal-scroll, .cu-enter, .cu-hop, .cu-tip, .thinking-dots span { animation: none !important; }
   .cu-poke { transition: none; }
 }
+
+/* Sân khấu của Cú: đèn bàn ấm, hạt giấy, bóng dưới chân. */
+.hero-stage {
+  background:
+    radial-gradient(28rem 16rem at 14% 50%, oklch(0.9 0.09 85 / 0.55), transparent 70%),
+    radial-gradient(22rem 14rem at 100% 0%, oklch(0.88 0.05 190 / 0.35), transparent 70%),
+    var(--card);
+}
+.dark .hero-stage {
+  background:
+    radial-gradient(28rem 16rem at 14% 50%, oklch(0.62 0.13 75 / 0.32), transparent 70%),
+    radial-gradient(22rem 14rem at 100% 0%, oklch(0.5 0.08 190 / 0.25), transparent 70%),
+    var(--card);
+}
+.hero-perch::before {
+  content: ""; position: absolute; inset: 8% 6% 0; border-radius: 9999px; z-index: 0;
+  background: radial-gradient(closest-side, oklch(0.88 0.12 85 / 0.7), transparent);
+  animation: lamp 4.8s ease-in-out infinite;
+}
+.dark .hero-perch::before { background: radial-gradient(closest-side, oklch(0.7 0.14 75 / 0.45), transparent); }
+.hero-perch::after {
+  content: ""; position: absolute; left: 14%; right: 14%; bottom: -4%; height: 7%; border-radius: 50%; z-index: 0;
+  background: oklch(0.2 0.03 55 / 0.28); filter: blur(5px);
+  animation: shadow-breathe 4.8s ease-in-out infinite;
+}
+@keyframes lamp { 0%, 100% { opacity: 0.75; transform: scale(0.96); } 50% { opacity: 1; transform: scale(1.04); } }
+@keyframes shadow-breathe { 0%, 100% { transform: scaleX(1); opacity: 0.7; } 50% { transform: scaleX(0.9); opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .hero-perch::before, .hero-perch::after { animation: none; } }
