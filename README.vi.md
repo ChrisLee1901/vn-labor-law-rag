@@ -179,6 +179,24 @@ Luồng một câu hỏi (trực tuyến):
 
 Modular RAG (planner, truy hồi theo từng ý có giữ chỗ, grader độ phủ và một vòng sửa lỗi có giới hạn) đã được cài đặt và đánh giá, và **chưa đạt** tiêu chí nhận (xem Kết quả đánh giá). Planner **TẮT ở production** (`PLANNER_ENABLED=0`); xem pipeline modular là bản thử nghiệm tự chọn bật. Bản ghi quyết định: [ADR 0008](docs/adr/0008-modular-rag-bounded-corrective-loop.md), [ADR 0009](docs/adr/0009-phase3-modular-rag-outcome.md) (kết quả Phase 3: planner giữ tắt). Đường ngoại tuyến không đổi.
 
+![Kiến trúc hệ thống](docs/diagrams/system-architecture.png)
+
+**Luồng trực tuyến: đời sống của một câu hỏi.**
+
+![Đời sống của một câu hỏi](docs/diagrams/online-query-flow.png)
+
+**Pipeline ngoại tuyến và đánh giá: một phiên bản index mới lên production thế nào.**
+
+![Pipeline ingest và đánh giá ngoại tuyến](docs/diagrams/offline-pipeline.png)
+
+**CI/CD và vận hành.**
+
+![CI/CD và vận hành](docs/diagrams/cicd.png)
+
+Nguồn chỉnh sửa được của 5 sơ đồ này (file Excalidraw cạnh mỗi PNG, sinh lại bằng [`tools/diagrams`](tools/diagrams)): [`system-architecture`](docs/diagrams/system-architecture.excalidraw), [`online-query-flow`](docs/diagrams/online-query-flow.excalidraw), [`offline-pipeline`](docs/diagrams/offline-pipeline.excalidraw), [`cicd`](docs/diagrams/cicd.excalidraw), [`tech-stack`](docs/diagrams/tech-stack.excalidraw).
+
+**Sơ đồ tổng quan chi tiết trước đó (nền tối):**
+
 ![Sơ đồ kiến trúc chi tiết toàn hệ thống](docs/diagrams/architecture.png)
 
 Sơ đồ chi tiết toàn hệ thống (6 vùng: người dùng, Vercel, Supabase, Kaggle, pipeline ngoại tuyến, CI/CD): [`docs/diagrams/architecture.excalidraw`](docs/diagrams/architecture.excalidraw). Mở bằng [excalidraw.com](https://excalidraw.com) (Open, hoặc kéo thả file) hoặc extension Excalidraw trong VS Code.
@@ -195,6 +213,8 @@ Chi tiết: [`docs/architecture.md`](docs/architecture.md). Lý do từng lựa 
 | Mô hình | Qwen3-8B (GGUF, llama.cpp), [`AITeamVN/Vietnamese_Embedding`](https://huggingface.co/AITeamVN/Vietnamese_Embedding), [`AITeamVN/Vietnamese_Reranker`](https://huggingface.co/AITeamVN/Vietnamese_Reranker) |
 | Hạ tầng | Vercel (Services), Kaggle, ngrok, Upstash Redis (rate limit), Langfuse (tracing) |
 | Công cụ | uv, ruff, pyright, pytest, pnpm, GitHub Actions |
+
+![Công nghệ](docs/diagrams/tech-stack.png)
 
 ## Kết quả đánh giá
 
