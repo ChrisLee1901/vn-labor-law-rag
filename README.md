@@ -71,6 +71,46 @@ LLM answers are only available while the Kaggle notebook is running. Otherwise t
 
 Demo video and GIF: not recorded yet.
 
+### Walkthrough
+
+Screenshots of the live app, taken in order from first visit to a cited answer (dark theme, desktop, 2026-12-13).
+
+**1. Open the site: mascot Cú, suggested questions by topic, model status badge**
+
+![Home screen](docs/screenshots/01-home.jpg)
+
+**2. Ask a question: Cú searches while hybrid retrieval and rerank run, with tips you can click through**
+
+![Waiting for retrieval](docs/screenshots/02-waiting.jpg)
+
+**3. Answer with a citation chip and the sources panel (Article, effective status)**
+
+![Cited answer](docs/screenshots/03-answer.jpg)
+
+**4. Hover a citation chip to read the cited text, or open the source**
+
+![Citation preview](docs/screenshots/04-citation.jpg)
+
+**5. Chat history stored in the browser (up to 20 chats)**
+
+![Chat history](docs/screenshots/05-history.jpg)
+
+**6. Documents tab: the legal corpus with type, effective date and article count**
+
+![Documents list](docs/screenshots/06-documents.jpg)
+
+**7. Document page: metadata, official source link, table of contents, full text by Article**
+
+![Document detail](docs/screenshots/08-document-detail.jpg)
+
+**8. About tab: goals, architecture and evaluation**
+
+![About page](docs/screenshots/07-about.jpg)
+
+**9. Light theme**
+
+![Light theme](docs/screenshots/09-light-theme.jpg)
+
 ### Example Q&A
 
 These pairs are copied verbatim from the eval run on 2026-12-02 (test split, Qwen3-8B Q5_K_M, file [`answers_Qwen3-8B-Q5_K_M-v2_2026-12-02.json`](eval/results/answers_Qwen3-8B-Q5_K_M-v2_2026-12-02.json)). English glosses in italics are added for readers. `[S1]`, `[S2]` refer to the sources shown next to the answer in the UI.

@@ -71,6 +71,46 @@ Chat chỉ trả lời bằng LLM khi notebook Kaggle đang bật. Khi tắt, tr
 
 Video và GIF demo: chưa quay.
 
+### Luồng sử dụng
+
+Ảnh chụp bản chạy thật theo thứ tự từ lần mở đầu tiên đến câu trả lời có trích dẫn (giao diện tối, máy tính, 13-12-2026).
+
+**1. Mở trang: mascot Cú, câu hỏi gợi ý theo chủ đề, huy hiệu trạng thái mô hình**
+
+![Màn hình chính](docs/screenshots/01-home.jpg)
+
+**2. Đặt câu hỏi: Cú tra cứu trong lúc truy xuất lai và rerank chạy, kèm mẹo có thể bấm đổi**
+
+![Đang chờ tra cứu](docs/screenshots/02-waiting.jpg)
+
+**3. Câu trả lời có chip trích dẫn và bảng Nguồn (Điều, hiệu lực)**
+
+![Câu trả lời có trích dẫn](docs/screenshots/03-answer.jpg)
+
+**4. Rê chuột vào chip trích dẫn để đọc đoạn luật, hoặc mở nguồn**
+
+![Xem nhanh trích dẫn](docs/screenshots/04-citation.jpg)
+
+**5. Lịch sử hội thoại lưu trên trình duyệt (tối đa 20 cuộc)**
+
+![Lịch sử hội thoại](docs/screenshots/05-history.jpg)
+
+**6. Tab Văn bản: kho văn bản gồm loại, ngày hiệu lực, số Điều**
+
+![Danh sách văn bản](docs/screenshots/06-documents.jpg)
+
+**7. Trang văn bản: thông tin chung, link nguồn gốc, mục lục, toàn văn theo Điều**
+
+![Chi tiết văn bản](docs/screenshots/08-document-detail.jpg)
+
+**8. Tab Giới thiệu: mục tiêu, kiến trúc, đánh giá**
+
+![Trang giới thiệu](docs/screenshots/07-about.jpg)
+
+**9. Giao diện sáng**
+
+![Giao diện sáng](docs/screenshots/09-light-theme.jpg)
+
 ### Ví dụ hỏi đáp
 
 Các cặp câu hỏi và câu trả lời dưới đây lấy nguyên văn từ lần chạy eval ngày 2026-12-02 (split test, Qwen3-8B Q5_K_M, file [`answers_Qwen3-8B-Q5_K_M-v2_2026-12-02.json`](eval/results/answers_Qwen3-8B-Q5_K_M-v2_2026-12-02.json)). Các nhãn `[S1]`, `[S2]` trỏ tới nguồn hiển thị bên cạnh câu trả lời trên giao diện.
