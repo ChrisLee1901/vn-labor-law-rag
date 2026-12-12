@@ -1,1 +1,1 @@
-{ "name": "diagrams", "private": true, "type": "module", "dependencies": { "roughjs": "^4.6.6" } }
+{"name":"diagrams","private":true,"type":"module","dependencies":{"roughjs":"^4.6.6","simple-icons":"^16.40.0"}}
