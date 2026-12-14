@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           lfs: true # index đóng băng có thể nằm trong Git LFS (plan Task 3.1)
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
           cache-dependency-glob: |
