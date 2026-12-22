@@ -1,0 +1,117 @@
+# Chạy cả hệ thống bằng Docker (thay thế Vercel khi self-host).
+#   cp docker.env.example .env   # rồi điền giá trị
+#   docker compose up --build -d
+#   mở http://localhost:8080
+#
+# Dùng chung với bản Vercel: Supabase (DATABASE_URL) và gateway Kaggle (LLM_BASE_URL). Không chạy LLM trong Docker.
+# Luật cứng: secrets chỉ nằm trong .env (đã bị .gitignore), không commit, không đưa vào image.
+
+name: vn-labor-law-rag
+
+services:
+  backend:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Thiếu DATABASE_URL (pooler Supabase, cổng 6543)}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      CRON_SECRET: ${CRON_SECRET:-}
+      EXPAND_MAX_EXTRA: ${EXPAND_MAX_EXTRA:-4}
+      PLANNER_ENABLED: ${PLANNER_ENABLED:-false}
+      CORRECT_MAX_ROUNDS: ${CORRECT_MAX_ROUNDS:-0}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      LANGFUSE_HOST: ${LANGFUSE_HOST:-}
+      UPSTASH_REDIS_REST_URL: ${UPSTASH_REDIS_REST_URL:-}
+      UPSTASH_REDIS_REST_TOKEN: ${UPSTASH_REDIS_REST_TOKEN:-}
+    expose:
+      - "8000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    networks:
+      - internal
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-}
+        NEXT_PUBLIC_REPO_URL: ${NEXT_PUBLIC_REPO_URL:-}
+    restart: unless-stopped
+    environment:
+      # Server component gọi API qua mạng nội bộ, không đi vòng ra proxy.
+      API_ORIGIN: http://backend:8000
+    depends_on:
+      backend:
+        condition: service_healthy
+    expose:
+      - "3000"
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/.next/cache:uid=1000,gid=1000 # Next ghi cache ISR / fetch (revalidate 3600) vào đây
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    networks:
+      - internal
+
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports:
+      - "${PUBLIC_PORT:-8080}:80"
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      frontend:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - internal
+
+  # Thay cho Vercel Cron / .github/workflows/keepalive.yml: mỗi 6 giờ gọi keepalive để Supabase không bị pause.
+  # Không có CRON_SECRET thì service tự thoát và không restart.
+  keepalive:
+    image: curlimages/curl:8.11.1
+    restart: "no"
+    profiles: ["keepalive"]
+    environment:
+      CRON_SECRET: ${CRON_SECRET:-}
+    depends_on:
+      backend:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        [ -n "$$CRON_SECRET" ] || { echo "Thiếu CRON_SECRET, bỏ qua keepalive."; exit 0; }
+        while true; do
+          code=$$(curl -sS --max-time 30 -o /dev/null -w '%{http_code}' \
+            -H "Authorization: Bearer $$CRON_SECRET" http://backend:8000/api/cron/keepalive) || code=error
+          echo "$$(date -u +%FT%TZ) keepalive: $$code"
+          sleep 21600
+        done
+    networks:
+      - internal
+
+networks:
+  internal:
+
+volumes:
+  caddy_data:
+  caddy_config:

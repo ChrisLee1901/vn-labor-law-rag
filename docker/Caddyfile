@@ -1,0 +1,43 @@
+# Reverse proxy cho docker-compose, tương đương `rewrites` trong vercel.json:
+#   /api/*  -> backend (FastAPI)
+#   còn lại -> frontend (Next.js)
+# SITE_ADDRESS mặc định ":80" (HTTP). Đặt tên miền thật (vd rag.example.com) để Caddy tự lấy chứng chỉ HTTPS;
+# khi đó mở thêm cổng 80/443 trong docker-compose.yml.
+{
+	admin off
+	servers {
+		timeouts {
+			read_header 10s
+		}
+	}
+}
+
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	@api path /api/*
+	handle @api {
+		reverse_proxy backend:8000 {
+			# SSE của /api/chat: đẩy từng chunk ngay, không đệm.
+			flush_interval -1
+			# backend.client_ip tin các header này đầu tiên (chỉ an toàn sau Vercel). Ghi đè để client không giả IP né rate limit.
+			header_up -X-Vercel-Forwarded-For
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-For {remote_host}
+			transport http {
+				response_header_timeout 130s
+			}
+		}
+	}
+
+	handle {
+		reverse_proxy frontend:3000 {
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}
